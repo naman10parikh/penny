@@ -122,7 +122,8 @@ score_file() {
   for term in "${TERMS[@]}"; do
     # Case-insensitive match count
     local hits
-    hits=$(grep -ci "$term" "$file" 2>/dev/null | tr -d '[:space:]' || true)
+    # -F: a term is plain text, so "data[0]" matches itself. -e: a term may start with a dash.
+    hits=$(grep -ciF -e "$term" "$file" 2>/dev/null | tr -d '[:space:]' || true)
     hits=${hits:-0}
     [ -z "$hits" ] && hits=0
     total_hits=$((total_hits + hits))
@@ -167,7 +168,7 @@ extract_context() {
     local line_score=0
 
     for term in "${TERMS[@]}"; do
-      if echo "$line_content" | grep -qi "$term" 2>/dev/null; then
+      if echo "$line_content" | grep -qiF -e "$term" 2>/dev/null; then
         line_score=$((line_score + 1))
       fi
     done
@@ -184,7 +185,7 @@ extract_context() {
       best_score=$line_score
       best_line=$line_num
     fi
-  done < <(grep -niE "$term_pattern" "$file" 2>/dev/null | head -40)
+  done < <(grep -niE -e "$term_pattern" "$file" 2>/dev/null | head -40)
 
   if [ "$best_line" -gt 0 ]; then
     local start=$((best_line - context_lines))

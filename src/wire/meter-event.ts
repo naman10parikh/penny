@@ -59,6 +59,19 @@ export function validateMeterEventTimestamp(
     };
   }
 
+  // Every comparison with NaN is false, so an unparseable now/period would skip the checks below and
+  // ACCEPT the event. A window that cannot be checked is a loud reject, never a pass.
+  const badNow = Number.isNaN(nowMs);
+  if (badNow || (period && (Number.isNaN(period.startMs) || Number.isNaN(period.endMs)))) {
+    return {
+      accepted: false,
+      reason: badNow ? "too_old" : "outside_period",
+      message:
+        `the ${badNow ? "current time" : "billing period"} is not a valid date, so the accepted window cannot be ` +
+        "checked. Reject, do not flush an unchecked event. [S-09 / P-09]",
+    };
+  }
+
   const ageMs = nowMs - eventTsMs; // positive = in the past
 
   if (ageMs > MAX_PAST_MS) {

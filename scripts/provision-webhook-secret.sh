@@ -35,12 +35,15 @@ else
     whsec_*) : ;; # got a valid signing secret
     *) echo "S3 FAIL: stripe listen --print-secret did not return a whsec_ (got ${#WHSEC} chars). The test account may need agentic-commerce/webhook enablement → CHAIRMAN-CHECKLIST."; exit 1 ;;
   esac
+  # A file with no final newline would glue this line onto the last value (often the Stripe key).
+  [ -z "$(tail -c 1 "$ENV_FILE")" ] || printf '\n' >> "$ENV_FILE"
   printf 'STRIPE_WEBHOOK_SECRET=%s\n' "$WHSEC" >> "$ENV_FILE"
   echo "S3: wrote STRIPE_WEBHOOK_SECRET to $ENV_FILE (value not printed)."
 fi
 
 # Set the gh secret (for the CI acceptance job env) — read back from .env, never echoed.
-WHSEC="$(grep -E '^STRIPE_WEBHOOK_SECRET=' "$ENV_FILE" | head -1 | cut -d= -f2-)"
+# Match whsec_ so a blank placeholder line is never sent as the secret.
+WHSEC="$(grep -E '^STRIPE_WEBHOOK_SECRET=whsec_' "$ENV_FILE" | head -1 | cut -d= -f2-)"
 if command -v gh >/dev/null 2>&1; then
   if printf '%s' "$WHSEC" | gh secret set STRIPE_WEBHOOK_SECRET >/dev/null 2>&1; then
     echo "S3: gh secret STRIPE_WEBHOOK_SECRET set."

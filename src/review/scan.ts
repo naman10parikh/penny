@@ -20,7 +20,8 @@ const SCANNABLE_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 
 /** Recursively collect scannable source files under `path` (or just the file if it is one). */
 function collectFiles(path: string): string[] {
-  const st = statSync(path);
+  const st = statSync(path, { throwIfNoEntry: false });
+  if (!st) return []; // a broken symlink has no file behind it: skip, don't crash the scan
   if (st.isFile()) return SCANNABLE_EXT.has(extname(path)) ? [path] : [];
   const out: string[] = [];
   for (const entry of readdirSync(path)) {
