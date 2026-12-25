@@ -23,7 +23,7 @@ Run it from GitHub with no clone: `npx -y -p github:naman10parikh/penny penny --
 ## CLI (`penny`; exit 0 or non-zero)
 
 - [wire](./src/wire/command.ts): `penny wire --product <spec> [--target <dir>] [--dry-run]` writes three starter files: a pinned Stripe client, a raw-body webhook handler and an in-memory fulfilment stub. It does not call Stripe.
-- [review](./src/review/command.ts): `penny review <path>` scans JavaScript and TypeScript for 7 of the 21 known pitfalls (pitfall id, file:line, severity, fix, brain ref); non-zero exit when findings exist. A clean run is not a full review.
+- [review](./src/review/command.ts): `penny review <path>` scans JavaScript and TypeScript for 7 of the 21 known pitfalls (pitfall id, file:line, severity, fix, brain ref); non-zero exit when findings exist, a file cannot be read or no file was scanned. A clean run is not a full review.
 - [debug](./src/cli/debug.ts): `penny debug <symptom>` root-causes a live billing incident via JTBD-0 (for example "every webhook 400s" leads to P-04/S-03).
 - [issue-spt](./src/cli/issue-spt.ts): `penny issue-spt --seller <id> --cap <amt> --expires <ts>` checks a scoped, capped, expiring Shared Payment Token scope and writes an audit line. It does not call Stripe, so no token is issued.
 - [reconcile](./src/cli/reconcile.ts): `penny reconcile --since <ts> [--no-network]` explains the ledger and Stripe diff. It does not call Stripe, so it compares nothing; with `--no-network` it says "unknown, reconciling."

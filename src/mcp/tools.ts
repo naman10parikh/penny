@@ -10,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { z } from "zod";
-import { scanPath, type Finding } from "../review/scan.js";
+import { scanTree, type ScanResult } from "../review/scan.js";
 import { validateSptScope, parseExpiry } from "../spt.js";
 import { isMeterDeclared, recordMeter } from "../wire/meter-registry.js";
 import { buildWirePlan, renderPlan } from "../wire/router.js";
@@ -65,12 +65,14 @@ export const reviewSchema = {
   path: z.string().describe("file or directory to audit against the 21 KNOWN-PITFALLS"),
 };
 
-export function reviewTool(args: { path: string }): { findings: Finding[]; count: number; clean: boolean } {
+export function reviewTool(args: { path: string }): ScanResult & { count: number; clean: boolean } {
   if (!existsSync(args.path)) {
     throw new Error(`penny_review_integration: path not found: ${args.path}`);
   }
-  const findings = scanPath(args.path);
-  return { findings, count: findings.length, clean: findings.length === 0 };
+  const { findings, filesScanned, skipped } = scanTree(args.path);
+  // Clean means every file was read and none had a finding, never "nothing was scanned".
+  const clean = findings.length === 0 && filesScanned > 0 && skipped.length === 0;
+  return { findings, count: findings.length, clean, filesScanned, skipped };
 }
 
 // ---------------------------------------------------------------------------
