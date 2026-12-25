@@ -106,7 +106,7 @@ jobs:
   # and asserts they render LIVE data (brain · run-log money-trail · eval pyramid + WIRED acceptance
   # badge · ask · gaps). No secrets — the cockpit reads only what penny DID (the Ask box is keyless).
   cockpit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright does not support ubuntu-26.04 yet
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
