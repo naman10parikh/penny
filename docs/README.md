@@ -56,7 +56,8 @@ The main flow scaffolds billing from a product spec: `penny wire --product examp
 
 The live checks sit in [test/acceptance/acceptance.test.ts](../test/acceptance/acceptance.test.ts).
 They create a real test-mode Checkout Session when `STRIPE_SECRET_KEY` holds a test key, and skip that one check otherwise.
-They also verify a signed webhook over raw bytes and replay one event to prove it fulfills once.
+They also verify a signed webhook over raw bytes and replay one event against a small model inside the test.
+No test runs the generated `webhook-handler.ts` or `fulfill.ts`; the tests only read or list those files.
 
 ## Extending it
 
@@ -65,6 +66,8 @@ They also verify a signed webhook over raw bytes and replay one event to prove i
 - **A review rule.** Add a `PitfallRule` with an id, a severity, a fix and a `detect` function to [src/review/rules.ts](../src/review/rules.ts). Use an id from [brain/KNOWN-PITFALLS.md](../brain/KNOWN-PITFALLS.md).
 - **A skill.** Create `skills/<name>/SKILL.md` with `name` and `description` front matter, like [skills/stripe-webhook-correctness/SKILL.md](../skills/stripe-webhook-correctness/SKILL.md).
 - **An eval.** Add a Vitest file to [eval/l1/](../eval/l1/) for a plain assertion. For the graded levels, add labelled rows to [eval/labels/l2-golden.jsonl](../eval/labels/l2-golden.jsonl) or [eval/labels/l3-golden.jsonl](../eval/labels/l3-golden.jsonl).
+
+- **A bug fix.** Add a test that fails without the fix. For a pitfall the scanner missed, pass the missed code to `scanText`, as [eval/l1/raw-body-signature.test.ts](../eval/l1/raw-body-signature.test.ts) does.
 
 Run these before you push:
 
@@ -110,5 +113,5 @@ It does not move live money or create Stripe objects on its own.
 `issue-spt` checks a token's seller, cap and expiry and writes an audit line. It does not call Stripe.
 `meter create` records the name locally and refuses a second create. It does not create the meter in Stripe.
 `reconcile` explains the diff it would run, and `debug` matches symptoms to known causes. Neither reads your Stripe data.
-The review scanner covers only the pitfalls that show up in code, with 8 rules today.
+The review scanner covers only the pitfalls that show up in code, with 7 rules today: P-04, P-05, P-08, P-14, P-15, P-16 and P-18. A clean scan says nothing about the other 14.
 The `penny_wire` MCP tool returns the plan only and writes no files.

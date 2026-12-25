@@ -61,8 +61,8 @@ of x402 volume is gamified today — the narrative outpaces the usage).
 
 ## Operating defaults
 
-- **Test mode is the default and the acceptance bar.** `sk_test_…` everywhere; `sk_live_…` only behind
-  CHAIRMAN-CHECKLIST. The acceptance bar (checkout E2E + raw-body HMAC + idempotent replay) needs no live key.
+- **Test mode is the default and the acceptance bar.** `sk_test_…` everywhere; a live key is the
+  maintainer's decision alone. The acceptance test needs no live key. CLAUDE.md rule 1 says what it covers.
 - **Self-test rig:** the `stripe` CLI (`listen` / `trigger` / `fixtures`).
 - **Surgical edits:** a 200-line "improvement" to a working charge path is a smell, not a win.
 - **No self-grading:** cite the brain ref (`O-`/`P-`/`S-`/`JTBD`), not confidence.

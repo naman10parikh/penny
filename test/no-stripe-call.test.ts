@@ -3,11 +3,11 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { issueSptTool, meterCreateTool, reconcileTool } from "../src/mcp/tools.js";
+import { issueSptTool, meterCreateTool, reconcileTool, wireTool } from "../src/mcp/tools.js";
 
 const bin = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "penny.js");
 let tmpDir: string;
@@ -64,5 +64,14 @@ describe("the MCP tools say no Stripe call was made", () => {
     const res = reconcileTool({ since: "2026-06-01" });
     expect(res.note).toMatch(/does not call Stripe/);
     expect(res.note).toMatch(/nothing was diffed/);
+  });
+
+  it("penny_wire returns a plan only and writes nothing, even with a target", () => {
+    const productSpec = join(dirname(bin), "..", "examples", "saas-pro.json");
+    const targetDir = join(tmpDir, "out");
+    const res = wireTool({ productSpec, targetDir, dryRun: false });
+    expect(res.note).toMatch(/plan only/);
+    expect(res.note).toMatch(/Stripe was not called/);
+    expect(existsSync(targetDir)).toBe(false);
   });
 });

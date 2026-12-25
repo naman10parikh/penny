@@ -46,8 +46,8 @@ export function buildPennyMcpServer(): McpServer {
     "penny_wire",
     {
       description:
-        "Scaffold + self-test a Stripe test-mode billing surface into a target (checkout E2E + raw-body " +
-        "webhook + idempotent). Returns the ordered scaffold→verify→self-test step plan. [S-01/S-02/S-03/P-04]",
+        "Plan a Stripe test-mode billing surface (checkout, raw-body webhook, idempotent replay). Returns the ordered " +
+        "scaffold→verify→self-test plan only: it writes no files, does not call Stripe and runs no test. [S-01/S-02/S-03/P-04]",
       inputSchema: wireSchema,
     },
     async (args) => asContent(wireTool(args)),
@@ -112,8 +112,8 @@ export function buildPennyMcpServer(): McpServer {
     "penny_check_version",
     {
       description:
-        "The L1 shape-contract test as a tool ($0): assert the response shape your logic reads, pinned to " +
-        "2026-05-27.dahlia; report drift (a breaking change can ship as a 200 OK with fields undefined). [S-17/O-16]",
+        "Compare a version string with the pinned 2026-05-27.dahlia ($0) and list the response fields to check by hand. " +
+        "It reads no code and no API response: shapeOk means only that the version strings match. [S-17/O-16]",
       inputSchema: checkVersionSchema,
     },
     async (args) => asContent(checkVersionTool(args)),

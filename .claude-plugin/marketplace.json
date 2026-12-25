@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "penny",
-      "description": "The Energy fleet's payments/billing employee — wires Stripe test-mode billing (checkout E2E + raw-body HMAC webhook + idempotent replay), reviews against 21 known pitfalls, debugs live incidents via the ledger-is-truth law, issues scoped agent-spend credentials. Product billing only — earning loops stay with helios. Bundles the penny CLI, penny's own MCP server (8 tools), 5 skills, 2 hooks, and 2 sub-agents.",
+      "description": "The Energy fleet's payments/billing employee — writes Stripe test-mode starter files (a pinned client, a raw-body HMAC webhook handler and an in-memory fulfilment stub), reviews against 21 known pitfalls, debugs live incidents via the ledger-is-truth law, checks the scope of agent-spend credentials (it does not call Stripe, so no token is issued). Product billing only — earning loops stay with helios. Bundles the penny CLI, penny's own MCP server (8 tools), 5 skills, 2 hooks, and 2 sub-agents.",
       "version": "0.1.0",
       "author": {
         "name": "Naman Parikh",

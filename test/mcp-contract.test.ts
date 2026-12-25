@@ -81,6 +81,19 @@ describe("contract · MCP JSON-RPC tools/list (the wire surface other agents bin
     expect(checkVersion?.description).toMatch(/S-17|O-16/);
   });
 
+  it("penny_wire's description says it returns a plan only", async () => {
+    const { tools } = await client.listTools();
+    const wire = tools.find((t) => t.name === "penny_wire");
+    expect(wire?.description).toMatch(/plan only/);
+    expect(wire?.description).toMatch(/writes no files/);
+  });
+
+  it("penny_check_version's description says it compares version strings only", async () => {
+    const { tools } = await client.listTools();
+    const checkVersion = tools.find((t) => t.name === "penny_check_version");
+    expect(checkVersion?.description).toMatch(/reads no code and no API response/);
+  });
+
   it("a real tools/call (penny_check_version) round-trips a brain-cited, drift-aware result", async () => {
     // Drive an actual JSON-RPC tools/call end-to-end — the contract is not just discovery, it's that the
     // call returns the taste-layer payload. check-version is the $0/no-network tool, ideal for the wire test.
