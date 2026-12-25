@@ -85,8 +85,21 @@ export function registerMeter(program: Command): void {
       const eventTs = toMs(opts.ts);
       const nowMs = opts.now ? toMs(opts.now) : Date.now();
       let period: BillingPeriod | undefined;
-      if (opts.periodStart && opts.periodEnd) {
-        period = { startMs: toMs(opts.periodStart), endMs: toMs(opts.periodEnd) };
+      // One bound is enough to check that side. Dropping it would accept the event unchecked.
+      if (opts.periodStart !== undefined || opts.periodEnd !== undefined) {
+        period = {
+          startMs: opts.periodStart !== undefined ? toMs(opts.periodStart) : -Infinity,
+          endMs: opts.periodEnd !== undefined ? toMs(opts.periodEnd) : Infinity,
+        };
+      }
+      // A date that does not parse is NaN, and every comparison with NaN is false, so it would look accepted.
+      if ([nowMs, period?.startMs, period?.endMs].some((ms) => Number.isNaN(ms))) {
+        process.stderr.write(
+          chalk.red(
+            `penny meter validate-event: REJECTED. --now, --period-start and --period-end must be unix-ms or an ISO date. [S-09/P-09]\n`,
+          ),
+        );
+        process.exit(1);
       }
 
       const check = validateMeterEventTimestamp(eventTs, nowMs, period);

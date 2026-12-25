@@ -39,7 +39,11 @@ const MeteredPrice = z.object({
 export const ProductSpecSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
-  apiVersion: z.string().default(PINNED_STRIPE_VERSION),
+  // Written into generated source by scaffold.ts, so accept only the date[.release] shape.
+  apiVersion: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}(\.[a-z]+)?$/, "must look like 2026-05-27.dahlia")
+    .default(PINNED_STRIPE_VERSION),
   // Pin the billing mode in every spec — flexible is the greenfield default since 2025-08-27;
   // copying a classic-mode proration assertion into a flexible account is a silent bug (P-17).
   billingMode: z.enum(["flexible", "classic"]).default("flexible"),

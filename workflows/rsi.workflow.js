@@ -115,6 +115,7 @@ async function main() {
   // ── Step 3: run-eval-pyramid — L1 (+ named L2). E1/E2 own the real pyramid ──────────────────────
   // Until eval/ lands (E1/E2, another builder), the $0 face is `penny check-version` (the GT-2 L1 trap).
   // A not-yet-built pyramid is "pending" — NOT a pass and NOT a hard failure; the loop still completes.
+  let evalRed = false; // read by the step 5 gate
   {
     const evalDir = join(ROOT, "eval");
     const hasEvalSuite =
@@ -126,6 +127,7 @@ async function main() {
         const out = execFileSync("pnpm", ["eval"], { cwd: ROOT, encoding: "utf8" });
         r = { ok: true, out };
       } catch (e) {
+        evalRed = true;
         r = { ok: false, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
       }
       logStep(
@@ -173,19 +175,19 @@ async function main() {
   // ── Step 5: validate (test-gate) — OBJECTIVE gate (noSelfGrading) ───────────────────────────────
   // The gate is the version contract, not the engine's opinion: penny check-version at the baseline MUST
   // exit 0 (the shape contract your business logic reads is intact). Any proposal that breaks it fails the
-  // gate. (When the real eval pyramid lands, the gate becomes "acceptance-test-green && no-regression"
-  // per dsip.eval.gate — E4 wires that.)
+  // gate. A red eval pyramid (step 3) is a regression, so it fails the gate too
+  // (dsip.eval.gate).
   let gatePassed = false;
   {
     const cv = penny(["check-version"]);
-    gatePassed = cv.code === 0 && driftDetectorWorks;
+    gatePassed = cv.code === 0 && driftDetectorWorks && !evalRed;
     logStep(
       "validate",
       "test-gate",
       gatePassed ? "ok" : "error",
       gatePassed
         ? "version contract intact (check-version exit 0) + drift detector proven — no regression"
-        : `gate FAIL — check-version exit ${cv.code} or drift detector broken (no commit allowed)`,
+        : `gate FAIL — check-version exit ${cv.code} or drift detector broken or eval pyramid red (no commit allowed)`,
     );
   }
 

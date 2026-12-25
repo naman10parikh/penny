@@ -57,6 +57,10 @@ export function validateSptScope(input: {
   if (input.expiresAt === undefined || !Number.isFinite(input.expiresAt)) {
     return { ok: false, reason: "SPT must be time-expiring (--expires required). [O-11]" };
   }
+  // 8.64e15 ms is the largest value a Date can hold. Anything above it is no real date, so it never expires.
+  if (input.expiresAt > 8.64e15) {
+    return { ok: false, reason: "SPT must be time-expiring (--expires is too large to be a real date). [O-11]" };
+  }
   if (input.expiresAt <= now) {
     return { ok: false, reason: "SPT --expires must be in the future (an expired token is meaningless). [O-11]" };
   }

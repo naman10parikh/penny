@@ -23,7 +23,9 @@
 #
 # Wiring (see .claude/settings.json): PreToolUse matcher "Write|Edit" -> this script.
 
-set -uo pipefail
+# No pipefail: `grep -q` exits at the first match, which breaks the pipe for a large file. pipefail
+# would turn that match into a failure, and the guard would let the file through.
+set -u
 
 REPO_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 # As a plugin, log to the plugin's data dir, never into the user's project.

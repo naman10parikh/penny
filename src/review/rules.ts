@@ -21,7 +21,9 @@ export interface PitfallRule {
 /** Does the file (joined) read raw bytes anywhere? Used to suppress the P-04 false-positive
  *  when a handler already does the right thing. */
 export function readsRawBody(fileText: string): boolean {
-  return /req\.text\(\)|express\.raw|bodyParser:\s*false|await\s+request\.text\(\)|rawBody/.test(fileText);
+  if (/req\.text\(\)|express\.raw|bodyParser:\s*false|await\s+request\.text\(\)/.test(fileText)) return true;
+  // The name alone proves nothing: `rawBody = await req.json()` is parsed JSON, the P-04 bug itself.
+  return /rawBody/.test(fileText) && !/\brawBody\b[^=;\n]*=(?![=>])[^;\n]*\b(req|request)\.json\(\)/.test(fileText);
 }
 
 export const RULES: readonly PitfallRule[] = [
