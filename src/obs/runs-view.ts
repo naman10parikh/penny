@@ -95,6 +95,6 @@ export function registerRunsView(program: Command): void {
       } else {
         process.stdout.write(renderAggregate(agg));
       }
-      process.exit(0);
+      // No process.exit(): it would cut off output a pipe has not taken yet.
     });
 }

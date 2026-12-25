@@ -9,8 +9,13 @@ import { z } from "zod";
 import { PINNED_STRIPE_VERSION } from "../brain-refs.js";
 
 // Checkout UI modes valid under Dahlia. The 2026-03-25 cut changed the UI-mode enums — penny
-// must NOT scaffold a removed mode (S-17-adjacent). These are the currently-valid values.
-const UiMode = z.enum(["hosted", "embedded", "custom"]);
+// must NOT scaffold a removed mode (S-17-adjacent). A spec may use the old or the new name;
+// stripeUiMode below gives the name that the spec's API version accepts.
+const DAHLIA_UI_MODES = { hosted: "hosted_page", embedded: "embedded_page", custom: "elements" } as const;
+const UiMode = z.preprocess(
+  (v) => Object.entries(DAHLIA_UI_MODES).find(([, name]) => name === v)?.[0] ?? v,
+  z.enum(["hosted", "embedded", "custom"]),
+);
 
 const TaxBehavior = z.enum(["exclusive", "inclusive"]);
 
@@ -65,6 +70,12 @@ export const ProductSpecSchema = z.object({
 });
 
 export type ProductSpec = z.infer<typeof ProductSpecSchema>;
+
+/** The `ui_mode` value Stripe accepts for this spec: 2026-03-25.dahlia removed the old names. */
+export function stripeUiMode(spec: ProductSpec): string {
+  const mode = spec.checkout.uiMode;
+  return spec.apiVersion.slice(0, 10) >= "2026-03-25" ? DAHLIA_UI_MODES[mode] : mode;
+}
 
 export type SpecParse =
   | { readonly ok: true; readonly spec: ProductSpec }

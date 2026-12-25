@@ -31,6 +31,8 @@ export function parseExpiry(raw: string | number): number | undefined {
   if (trimmed === "") return undefined;
   const asNum = Number(trimmed);
   if (Number.isFinite(asNum)) return asNum;
+  // Date.parse also takes non-ISO text and reads 12/01/2027 as 1 December. Refuse it, do not guess an expiry.
+  if (!/^\d{4}-\d{2}(-\d{2})?([T ]|$)/i.test(trimmed)) return undefined;
   const asDate = Date.parse(trimmed);
   return Number.isNaN(asDate) ? undefined : asDate;
 }
@@ -53,6 +55,13 @@ export function validateSptScope(input: {
   }
   if (input.capAmount === undefined || !Number.isFinite(input.capAmount) || input.capAmount <= 0) {
     return { ok: false, reason: "SPT must be amount-capped (--cap must be a positive number). [O-11]" };
+  }
+  // The smallest currency unit has no fractions, so 49.99 is a dollar amount typed by mistake.
+  if (!Number.isSafeInteger(input.capAmount)) {
+    return {
+      ok: false,
+      reason: "SPT --cap must be a whole number in the smallest currency unit (4999 for $49.99). [O-11]",
+    };
   }
   if (input.expiresAt === undefined || !Number.isFinite(input.expiresAt)) {
     return { ok: false, reason: "SPT must be time-expiring (--expires required). [O-11]" };

@@ -20,7 +20,12 @@ export interface PitfallRule {
 
 /** Does the file (joined) read raw bytes anywhere? Used to suppress the P-04 false-positive
  *  when a handler already does the right thing. */
-export function readsRawBody(fileText: string): boolean {
+export function readsRawBody(source: string): boolean {
+  // Drop comments first: `// TODO: use req.text()` reads nothing. Strings are kept, so "/hooks/*" opens no comment.
+  const fileText = source.replace(
+    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\/.*|\/\*[\s\S]*?\*\//g,
+    "$1",
+  );
   if (/req\.text\(\)|express\.raw|bodyParser:\s*false|await\s+request\.text\(\)/.test(fileText)) return true;
   // The name alone proves nothing: `rawBody = await req.json()` is parsed JSON, the P-04 bug itself.
   return /rawBody/.test(fileText) && !/\brawBody\b[^=;\n]*=(?![=>])[^;\n]*\b(req|request)\.json\(\)/.test(fileText);
@@ -50,7 +55,8 @@ export const RULES: readonly PitfallRule[] = [
     severity: "high",
     title: "Entitlement keyed off raw subscription.status === 'active' (grace-period abuse)",
     fix: "Key entitlement off YOUR derived paid-through date, never the raw status string.",
-    detect: (line) => /\.status\s*===?\s*['"]active['"]/.test(line),
+    // `!==` is the same gate written as a guard clause: `if (sub.status !== 'active') return deny();`
+    detect: (line) => /\.status\s*[!=]==?\s*['"]active['"]/.test(line),
   },
   {
     pitfallId: "P-16",

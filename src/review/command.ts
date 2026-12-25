@@ -30,7 +30,9 @@ export function registerReview(program: Command): void {
 
       if (opts.json) {
         process.stdout.write(JSON.stringify(findings, null, 2) + "\n");
-        process.exit(findings.length > 0 ? 1 : 0);
+        // Not process.exit(): it drops whatever a pipe has not taken yet, and the JSON arrives cut off.
+        process.exitCode = findings.length > 0 ? 1 : 0;
+        return;
       }
 
       if (findings.length === 0) {
@@ -53,7 +55,7 @@ export function registerReview(program: Command): void {
       }
 
       // Non-zero exit when findings exist — `penny review` gates a check.
-      process.exit(1);
+      process.exitCode = 1;
     });
 }
 

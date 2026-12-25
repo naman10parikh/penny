@@ -16,7 +16,8 @@
 #   - exit 0  => allow
 #   - exit 2  => BLOCK (stderr is shown to Claude)
 # P-08 (dead API) BLOCKS (exit 2). P-04 (missing raw-body read) WARNS but allows
-# (exit 0 + stderr) — a webhook handler can legitimately read the raw body in a
+# (exit 0 + stderr, plus additionalContext on stdout, because Claude never sees the
+# stderr of a hook that exits 0) — a webhook handler can legitimately read the raw body in a
 # helper the single diff doesn't show, so we warn rather than hard-block.
 #
 # Every firing is appended to the single canonical log: hooks/billing-guard.log
@@ -101,7 +102,13 @@ if [ "$looks_like_webhook" = "1" ]; then
   parses_json=0
   reads_raw=0
   printf '%s' "$CONTENT" | grep -qE 'req\.json\(\)|request\.json\(\)|JSON\.parse\(|bodyParser|express\.json\(\)|app\.use\(.*json' && parses_json=1
-  printf '%s' "$CONTENT" | grep -qE 'req\.text\(\)|request\.text\(\)|express\.raw|rawBody|raw_body|arrayBuffer\(\)|bodyParser:\s*false|api:\s*\{[^}]*bodyParser:\s*false' && reads_raw=1
+  printf '%s' "$CONTENT" | grep -qE 'req\.text\(\)|request\.text\(\)|express\.raw|arrayBuffer\(\)|bodyParser:\s*false|api:\s*\{[^}]*bodyParser:\s*false' && reads_raw=1
+  # The name alone proves nothing: `rawBody = await req.json()` is parsed JSON, the P-04 bug itself
+  # (same rule as readsRawBody in src/review/rules.ts).
+  if printf '%s' "$CONTENT" | grep -qE 'rawBody|raw_body' &&
+     ! printf '%s' "$CONTENT" | grep -qE '(rawBody|raw_body)[^=;]*=[^=>;][^;]*(req|request)\.json\(\)'; then
+    reads_raw=1
+  fi
 
   if [ "$parses_json" = "1" ] && [ "$reads_raw" = "0" ]; then
     log "WARN P-04 webhook-no-rawbody"
@@ -115,6 +122,8 @@ if [ "$looks_like_webhook" = "1" ]; then
       echo "   Refs: brain/KNOWN-PITFALLS.md P-04 · brain/BATTLE-TESTED-SCENARIOS.md S-03 · /stripe-webhook-correctness."
       echo "   File: ${FILE_PATH:-<unknown>}  (warning only — allowing; verify the raw read isn't in a helper.)"
     } >&2
+    # Fixed text only: nothing from the payload goes into this JSON, so it needs no escaping.
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"penny billing-guard WARN P-04: this webhook handler parses the body and shows no raw-body read. Stripe signs the raw bytes, so every webhook will fail its signature check. Read the raw bytes (await req.text() or express.raw) and pass them with the stripe-signature header to constructEvent. Do not rotate the secret first. If a helper already reads the raw body, no change is needed. Refs: brain/KNOWN-PITFALLS.md P-04, brain/BATTLE-TESTED-SCENARIOS.md S-03."}}'
     exit 0
   fi
 fi

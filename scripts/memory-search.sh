@@ -59,7 +59,8 @@ if [ -z "$QUERY" ]; then
 fi
 
 # Split query into individual terms for scoring
-IFS=' ' read -ra TERMS <<< "$QUERY"
+# -d '' reads past newlines, so every line of a multi-line question counts. It returns 1 at the end of input.
+IFS=$' \t\n' read -r -d '' -a TERMS <<< "$QUERY" || true
 
 # Temp file for results
 RESULTS_FILE=$(mktemp)
