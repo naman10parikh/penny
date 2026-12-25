@@ -79,8 +79,13 @@ const processed = new Set<string>(); // stand-in for a UNIQUE(event_id) row in o
 export async function fulfillOnce(eventId: string, eventType: string): Promise<void> {
   if (processed.has(eventId)) return; // already fulfilled — exactly-once
   processed.add(eventId); // in real code: INSERT … ON CONFLICT DO NOTHING, same txn as the work
-  // ... the actual side-effect (grant access, etc.) runs here, gated on the new insert ...
-  void eventType;
+  try {
+    // ... the actual side-effect (grant access, etc.) runs here, gated on the new insert ...
+    void eventType;
+  } catch (err) {
+    processed.delete(eventId); // the work failed: roll the row back too, so Stripe's retry runs it again
+    throw err;
+  }
 }
 `,
   );

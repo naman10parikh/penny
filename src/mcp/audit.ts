@@ -20,6 +20,13 @@ export interface AuditLine {
   readonly detail: Record<string, unknown>;
 }
 
+let lastId: string | undefined;
+
+/** The id of the last audit line this process wrote, so the run log can link to it. */
+export function lastAuditId(): string | undefined {
+  return lastId;
+}
+
 /** Absolute path to the append-only money-action audit log. */
 export function auditLogPath(): string {
   return join(repoRoot(), "logs", "audit.jsonl");
@@ -40,5 +47,6 @@ export function appendAudit(entry: { action: string; brainRef: string; detail: R
     detail: entry.detail,
   };
   appendFileSync(auditLogPath(), JSON.stringify(line) + "\n", "utf8");
+  lastId = line.id;
   return line.id;
 }

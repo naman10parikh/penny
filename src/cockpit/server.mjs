@@ -152,7 +152,7 @@ function buildBrainList() {
 /** Parse the `[N] <file> (score: n)` blocks the A5 search script prints into structured hits. */
 function parseBrainHits(stdout) {
   const hits = [];
-  const headerRe = /^\[\d+\]\s+(\S+)\s+\(score:\s*([\d.]+)\)/;
+  const headerRe = /^\[\d+\]\s+(.+?)\s+\(score:\s*([\d.]+)\)$/; // a file name may hold spaces ("MOC - penny.md")
   let cur = null;
   const flush = () => {
     if (cur) {
@@ -182,6 +182,11 @@ function brainSearch(query, limit = 8) {
     maxBuffer: 16 * 1024 * 1024,
   });
   if (r.error && r.error.code === "ENOENT") return { query, hits: [], note: "bash unavailable" };
+  // A failed or timed-out search is not "no hits": say so, and keep any hits printed before it stopped.
+  if (r.error || r.status !== 0) {
+    const why = r.error ? r.error.code : `exit ${r.status}`;
+    return { query, hits: parseBrainHits(r.stdout ?? "").slice(0, limit), error: `brain search failed (${why})` };
+  }
   return { query, hits: parseBrainHits(r.stdout ?? "").slice(0, limit) };
 }
 

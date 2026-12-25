@@ -57,7 +57,7 @@ The main flow scaffolds billing from a product spec: `penny wire --product examp
 The live checks sit in [test/acceptance/acceptance.test.ts](../test/acceptance/acceptance.test.ts).
 They create a real test-mode Checkout Session when `STRIPE_SECRET_KEY` holds a test key, and skip that one check otherwise.
 They also verify a signed webhook over raw bytes and replay one event against a small model inside the test.
-No test runs the generated `webhook-handler.ts` or `fulfill.ts`; the tests only read or list those files.
+[test/scaffold-fulfill-retry.test.ts](../test/scaffold-fulfill-retry.test.ts) runs the generated `fulfill.ts`. No test runs the generated `webhook-handler.ts`; the tests only read or list it.
 
 ## Extending it
 

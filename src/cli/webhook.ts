@@ -51,6 +51,7 @@ export function registerWebhook(program: Command): void {
 
       // Hand off to `stripe listen` (stdio inherited so the whsec_ prints to the user's terminal).
       const res = spawnSync("stripe", ["listen", "--forward-to", opts.forwardTo], { stdio: "inherit" });
-      process.exit(res.status ?? 0);
+      // status is null when a signal killed stripe or it never started. That is a failure, not a clean exit.
+      process.exit(res.status ?? 1);
     });
 }

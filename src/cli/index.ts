@@ -22,6 +22,7 @@ import { registerReview } from "../review/command.js";
 import { registerRunsView } from "../obs/runs-view.js";
 import { registerCockpit } from "./cockpit.js";
 import { logRun } from "../obs/log-run.js";
+import { lastAuditId } from "../mcp/audit.js";
 
 export function buildProgram(): Command {
   const program = new Command();
@@ -61,7 +62,7 @@ export async function main(argv: string[]): Promise<void> {
   const command = argv[2] && !argv[2].startsWith("-") ? argv[2] : "(root)";
   if (command !== "runs-view") {
     process.on("exit", (code) => {
-      logRun({ command, durationMs: Date.now() - startedAt, exitCode: code });
+      logRun({ command, durationMs: Date.now() - startedAt, exitCode: code, auditId: lastAuditId() });
     });
   }
   const program = buildProgram();

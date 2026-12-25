@@ -109,7 +109,9 @@
   // ── view 1: Brain Browser ─────────────────────────────────────────────────────────────────────
   async function viewBrain() {
     stage.innerHTML = `<div class="spinner">loading the brain&hellip;</div>`;
+    const seq = navSeq;
     const data = await getJson("/api/brain");
+    if (seq !== navSeq) return;
     if (data.__error || !data.files || data.files.length === 0) {
       stage.innerHTML =
         `<h2 class="view-title">Brain Browser</h2>` +
@@ -181,9 +183,12 @@
 
   function renderHits(data, q) {
     if (data.__error) return emptyState("search failed", data.__error);
+    const failed = data.error ? emptyState("search did not finish", data.error) : "";
+    if (failed && !(data.hits || []).length) return failed;
     if (!data.hits || data.hits.length === 0)
       return `<div class="panel full"><p class="muted">No brain hits for &ldquo;${esc(q)}&rdquo;.</p></div>`;
     return (
+      failed +
       `<div class="panel full"><h3>Brain hits for &ldquo;${esc(q)}&rdquo;</h3>` +
       data.hits
         .map(
@@ -234,20 +239,31 @@
   // ── view 2: Run Log ───────────────────────────────────────────────────────────────────────────
   async function viewRuns() {
     stage.innerHTML = `<div class="spinner">loading the run log&hellip;</div>`;
+    const seq = navSeq;
     const data = await getJson("/api/runs?last=200");
+    if (seq !== navSeq) return;
     if (data.__error) {
       stage.innerHTML = `<h2 class="view-title">Run Log</h2>` + emptyState("could not read the log", data.__error);
       return;
     }
     const rows = (data.rows || []).slice().reverse(); // newest first
     const audits = data.audits || [];
-    const auditTs = new Set(audits.map((a) => a.ts));
+    // the audit line is written during the run and the run line at exit, so their timestamps differ:
+    // match an audit of the same command that falls inside the run's own time window.
+    const tookMoneyAction = (r) => {
+      if (r.auditId) return true;
+      const end = Date.parse(r.ts);
+      return audits.some((a) => {
+        const at = Date.parse(a.ts);
+        return a.action === r.command && at <= end && at >= end - (r.durationMs || 0);
+      });
+    };
     const runTable = rows.length
       ? `<table>
           <thead><tr><th>time</th><th>command</th><th>model</th><th class="num">ms</th><th class="num">exit</th></tr></thead>
           <tbody>${rows
             .map(
-              (r) => `<tr class="${r.auditId || auditTs.has(r.ts) ? "money" : ""}">
+              (r) => `<tr class="${tookMoneyAction(r) ? "money" : ""}">
                 <td class="mono">${esc((r.ts || "").replace("T", " ").slice(0, 19))}</td>
                 <td><strong>${esc(r.command)}</strong></td>
                 <td class="muted">${esc(r.model || "$0 deterministic")}</td>
@@ -292,7 +308,9 @@
   // ── view 3: Eval Scores ───────────────────────────────────────────────────────────────────────
   async function viewEvals() {
     stage.innerHTML = `<div class="spinner">running the eval pyramid&hellip; (this shells out — a few seconds)</div>`;
+    const seq = navSeq;
     const data = await getJson("/api/eval");
+    if (seq !== navSeq) return;
     if (data.__error) {
       stage.innerHTML = `<h2 class="view-title">Eval Scores</h2>` + emptyState("eval failed", data.__error);
       return;
@@ -368,7 +386,9 @@
   // ── view 5: Gaps Tracker ──────────────────────────────────────────────────────────────────────
   async function viewGaps() {
     stage.innerHTML = `<div class="spinner">loading the gaps tracker&hellip;</div>`;
+    const seq = navSeq;
     const data = await getJson("/api/gaps");
+    if (seq !== navSeq) return;
     if (data.__error) {
       stage.innerHTML = `<h2 class="view-title">Gaps Tracker</h2>` + emptyState("could not read GAPS", data.__error);
       return;
@@ -397,7 +417,11 @@
   // ── router ────────────────────────────────────────────────────────────────────────────────────
   const VIEWS = { brain: viewBrain, runs: viewRuns, evals: viewEvals, ask: viewAsk, gaps: viewGaps };
 
+  // counts view changes: a view whose data arrives after the user moved on must not draw.
+  let navSeq = 0;
+
   function show(view) {
+    navSeq += 1;
     railButtons.forEach((b) => b.setAttribute("aria-current", b.dataset.view === view ? "true" : "false"));
     (VIEWS[view] || viewBrain)();
   }

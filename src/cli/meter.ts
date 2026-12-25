@@ -42,6 +42,16 @@ export function registerMeter(program: Command): void {
         process.exit(1);
       }
 
+      // A blank unit would be recorded for good, and a padded name would slip past the re-create refusal.
+      if (opts.unit.trim() === "" || name !== name.trim()) {
+        process.stderr.write(
+          chalk.red(
+            `penny meter create: --unit must not be blank and event_name must not start or end with a space. [O-07/P-10]\n`,
+          ),
+        );
+        process.exit(1);
+      }
+
       // Guard 3: immutability refusal — never re-create an existing meter. Backed by an on-disk
       // registry (logs/declared-meters.json) so the refusal SURVIVES across CLI processes and matches
       // the long-lived MCP server's refusal — the two faces of the meter contract agree. (Production

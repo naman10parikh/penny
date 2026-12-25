@@ -62,20 +62,32 @@ const TELLS: readonly SymptomMatch[] = [
   },
 ];
 
+/** True if the symptom contains the (lowercase) tell at the start of a word: "meters" but not "parameters".
+ *  A capital starts a word too ("StripeSignatureVerificationError"), so pass the symptom in its own case.
+ *  A number matches anywhere, so "http400" still counts. The MCP tool shares this. */
+export function matchesTell(symptom: string, tell: string): boolean {
+  const lower = symptom.toLowerCase();
+  if (!/^[a-z]/.test(tell)) return lower.includes(tell);
+  for (let i = lower.indexOf(tell); i !== -1; i = lower.indexOf(tell, i + 1)) {
+    if (i === 0 || !/[a-z]/.test(lower[i - 1]) || /[a-z][A-Z]/.test(symptom.slice(i - 1, i + 1))) return true;
+  }
+  return false;
+}
+
 export function registerDebug(program: Command): void {
   program
     .command("debug")
     .description("root-cause a billing incident via JTBD-0 (the ledger is the truth, not the status code)")
     .argument("<symptom...>", "describe the symptom (e.g. 'every webhook 400s')")
     .action((symptomWords: string[]) => {
-      const symptom = symptomWords.join(" ").toLowerCase();
+      const symptom = symptomWords.join(" ");
 
       process.stdout.write(
         chalk.yellow(`penny debug: "${symptomWords.join(" ")}"\n`) +
           chalk.dim(`  THE LAW: ${JTBD0_LAW}\n\n`),
       );
 
-      const matches = TELLS.filter((m) => m.tells.some((t) => symptom.includes(t)));
+      const matches = TELLS.filter((m) => m.tells.some((t) => matchesTell(symptom, t)));
 
       if (matches.length === 0) {
         process.stdout.write(

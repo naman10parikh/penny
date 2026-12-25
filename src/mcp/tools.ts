@@ -16,6 +16,7 @@ import { isMeterDeclared, recordMeter } from "../wire/meter-registry.js";
 import { buildWirePlan, renderPlan } from "../wire/router.js";
 import { loadSpec } from "../wire/spec.js";
 import { SHAPE_CONTRACT } from "../cli/check-version.js";
+import { matchesTell } from "../cli/debug.js";
 import { JTBD0_LAW, PINNED_STRIPE_VERSION, memorySearchScript } from "../brain-refs.js";
 import { appendAudit } from "./audit.js";
 
@@ -139,8 +140,8 @@ export function debugTool(args: { symptom: string; context?: string }): {
   jtbdLaw: string;
   matches: { rootCause: string; brainRef: string; fix: string }[];
 } {
-  const symptom = `${args.symptom} ${args.context ?? ""}`.toLowerCase();
-  const matches = DEBUG_TELLS.filter((m) => m.tells.some((t) => symptom.includes(t))).map((m) => ({
+  const symptom = `${args.symptom} ${args.context ?? ""}`;
+  const matches = DEBUG_TELLS.filter((m) => m.tells.some((t) => matchesTell(symptom, t))).map((m) => ({
     rootCause: m.rootCause,
     brainRef: m.brainRef,
     fix: m.fix,
@@ -265,6 +266,13 @@ export function meterCreateTool(args: { name: string; aggregation: string; unit:
     return {
       ok: false,
       reason: `--agg must be one of ${VALID_AGG.join(" | ")} (got "${args.aggregation}"). Wrong aggregation = new meter + a subscription migration. [O-07/P-10]`,
+    };
+  }
+  // Same rule as the CLI: a blank unit is recorded for good, and a padded name slips past the refusal below.
+  if (args.unit.trim() === "" || args.name !== args.name.trim()) {
+    return {
+      ok: false,
+      reason: "unit must not be blank and event_name must not start or end with a space. [O-07/P-10]",
     };
   }
   if (isMeterDeclared(args.name)) {

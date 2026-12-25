@@ -3,7 +3,7 @@
 // dispatch test can assert the ordered worker steps without touching Stripe, plus a runner
 // that executes the plan against a target dir. Each step cites the brain gotcha it enforces.
 
-import type { ProductSpec } from "./spec.js";
+import { stripeUiMode, type ProductSpec } from "./spec.js";
 
 export type WirePhase = "scaffold" | "verify" | "self-test";
 
@@ -41,7 +41,7 @@ export function buildWirePlan(spec: ProductSpec): WireStep[] {
     {
       phase: "scaffold",
       id: "scaffold.checkout",
-      description: `create a Checkout Session using the current Dahlia UI mode "${spec.checkout.uiMode}" (do not use a removed mode)`,
+      description: `create a Checkout Session using the current Dahlia UI mode "${stripeUiMode(spec)}" (do not use a removed mode)`,
       brainRef: "S-17-adjacent (Dahlia 2026-03-25 UI-mode enum change)",
     },
     {
@@ -53,7 +53,8 @@ export function buildWirePlan(spec: ProductSpec): WireStep[] {
   ];
 
   if (hasMetered) {
-    steps.push({
+    // First, not last: a metered price needs its Meter to exist (P-08).
+    steps.unshift({
       phase: "scaffold",
       id: "scaffold.meter",
       description: "create the Meter (near-immutable; named like a public API) + wire meter_events",
