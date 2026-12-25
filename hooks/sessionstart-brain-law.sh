@@ -43,8 +43,8 @@ VERSION BASELINE (June 2026):
 
 BOUNDARY: penny = product BILLING only (checkout, subscriptions, webhooks, metering, tax,
 agent-spend credentials). Earning strategies/loops stay with helios — import its balance
-ledger, never rebuild it. Test mode is the default and the acceptance bar; sk_live only
-behind the chairman checklist.
+ledger, never rebuild it. Test mode is the default and the acceptance bar; a live key is
+the maintainer's decision alone, never an agent's.
 
 DISCIPLINE: surgical billing changes (a 200-line "improvement" to a working charge path is
 a smell). No self-grading — cite the practitioner / the JTBD law, not your own confidence.

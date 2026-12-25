@@ -5,7 +5,7 @@
 //
 // This is the money-action half of Observability (HARNESS-OVERRIDES §10). The general per-run
 // telemetry (model/duration/cost) is E6's logs/runs.jsonl; this file (logs/audit.jsonl) is the
-// narrower, money-relevant audit trail written at the point of the action. Neither is gitignored.
+// narrower, money-relevant audit trail written at the point of the action. Git ignores both (logs/).
 
 import { appendFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";

@@ -24,8 +24,8 @@ _Penny is part of an agent-native play for agent-native systems that can eventua
 <!-- fleet:header:end -->
 
 penny is the payments and billing employee for coding agents. It wires correct Stripe billing into a product in
-test mode, reviews an existing integration against 21 known pitfalls, debugs live billing incidents and issues capped,
-expiring spending credentials for agents. Its one law: the ledger is the truth, not the status code.
+test mode, reviews an existing integration against 21 known pitfalls, debugs live billing incidents and checks the
+scope of capped, expiring spending credentials for agents. Its one law: the ledger is the truth, not the status code.
 
 > Tagline: *Counts every cent, trusts no status code.* Powered by Energy.
 
@@ -105,13 +105,14 @@ From a clone (Node 20 or later):
 pnpm install && pnpm build
 node bin/penny.js wire --product examples/saas-pro.json --target /tmp/penny-acceptance --dry-run
 node bin/penny.js review fixtures/bad-webhook.ts
-pnpm test                     # 77 tests
+pnpm test                     # with an sk_test_ key set, it also creates Stripe test objects
 pnpm run eval                 # L1 golden assertions; add -- --level l2 or -- --level l3
 ```
 
 `wire --dry-run` prints the ordered plan (scaffold, verify, self-test) without touching Stripe. `review` finds three
 problems in the sample webhook, starting with `P-04` (the body is parsed before the signature check), and exits
-non-zero. A live `wire` run needs a Stripe test-mode key in `STRIPE_SECRET_KEY`; penny never uses a live key. The
+non-zero. `wire` never calls Stripe and needs no key. The Checkout check in `pnpm test:acceptance` needs a test-mode key in
+`STRIPE_SECRET_KEY`; penny never uses a live key. The
 `stripe` CLI, penny's webhook self-test rig, installs with
 [`scripts/install-stripe-cli.sh`](scripts/install-stripe-cli.sh).
 
@@ -121,31 +122,34 @@ non-zero. A live `wire` run needs a Stripe test-mode key in `STRIPE_SECRET_KEY`;
 not move, from a transport status. It reconciles against an idempotent ledger, or it says "unknown, reconciling."
 The pinned Stripe API version is `2026-05-27.dahlia`. Test mode is the default and the acceptance bar.
 
-**The acceptance test** is one command: `penny wire --product examples/saas-pro.json --target /tmp/penny-acceptance`.
-It scaffolds a product with a recurring and a metered price, a current Dahlia Checkout Session and a raw-body webhook
-handler into the target. It then proves three things in CI, in test mode only:
+**The starter files.** `penny wire --product examples/saas-pro.json --target /tmp/penny-acceptance` writes three files: a
+Stripe client pinned to the API version, a raw-body webhook handler and a fulfilment stub. The stub remembers event ids
+in memory only, so a restart forgets them. Add your own prices, Checkout Session and database dedup before you ship.
 
-- the Checkout completes end to end, checked by re-fetching the canonical Session rather than trusting the redirect
-  payload (Corollary A);
+**The acceptance test** is `pnpm test:acceptance`. It checks three things in CI, in test mode only:
+
+- a Checkout Session can be created, then read back from Stripe by its id rather than trusted from the create response
+  (Corollary A). The test does not pay it;
 - the webhook is verified over the raw bytes (`constructEvent` over `req.text()`), and a tampered body is rejected
   (`S-03`, `P-04`);
-- replaying the same event does nothing, because the dedup row and the side effect commit in one transaction
-  (`S-02`, `O-02`).
+- replaying the same event does nothing. This runs on a small model of the pattern inside the test, not on the generated
+  stub. In your product, commit the dedup row and the side effect in one transaction (`S-02`, `O-02`).
 
-`billing_mode` is pinned (`P-17`) and `tax_behavior` is explicit per currency (`S-16`).
+The example spec pins `billing_mode` (`P-17`) and sets `tax_behavior` for each price (`S-16`). The three files do not
+set either one.
 
 **The commands.** Every one exits 0 on success and non-zero on error; `penny --help` lists them.
 
 | Command | MCP tool | What it does |
 | --- | --- | --- |
-| `penny wire --product <spec> [--target <dir>] [--dry-run]` | `penny_wire` | The acceptance test above. `--dry-run` prints the plan. |
-| `penny review <path>` | `penny_review_integration` | Audits a billing integration against the 21 known pitfalls (for example `P-04` the raw-body trap, `P-08` the dead `createUsageRecord`, `P-14` trusting `status==='active'`, `P-15` the multi-currency tax flip). Each finding has its ID, file:line, a fix and a brain reference. Exits non-zero when it finds any. |
+| `penny wire --product <spec> [--target <dir>] [--dry-run]` | `penny_wire` | Writes the three starter files above. `--dry-run` prints the plan. The MCP tool returns the plan only. |
+| `penny review <path>` | `penny_review_integration` | Scans JavaScript and TypeScript for 7 of the 21 known pitfalls, so a clean run is not a full review (for example `P-04` the raw-body trap, `P-08` the dead `createUsageRecord`, `P-14` trusting `status==='active'`, `P-15` the multi-currency tax flip). Each finding has its ID, file:line, a fix and a brain reference. Exits non-zero when it finds any. |
 | `penny debug <symptom>` | `penny_debug` | Root-causes a live incident through JTBD-0 (for example "every webhook 400s" leads to `P-04`, `S-03`). |
-| `penny issue-spt --seller <id> --cap <amt> --expires <ts>` | `penny_issue_spt` | Issues a scoped, capped, expiring Shared Payment Token, so the agent never sees the card. It fuses with helios's balance cap, runs in test mode and writes an audit line (`S-13`, `O-11`). |
-| `penny reconcile --since <ts> [--no-network]` | `penny_reconcile` | Diffs the internal ledger against Stripe and alarms on a divergence; with no network it says "unknown, reconciling" (`S-09`, `O-09`). |
-| `penny webhook listen` | | Wraps `stripe listen --forward-to` with a raw-body HMAC self-test (`S-01` to `S-03`). |
-| `penny meter create <name> --agg <sum\|count\|last> --unit <u>` | `penny_meter_create` | Creates a near-immutable Stripe Meter ("name it like a public API") and refuses a re-create or a bad aggregation (`O-07`, `P-10`). |
-| `penny check-version [--api-version <v>]` | `penny_check_version` | Contract-tests the pinned API-version shape your code reads, with no live API: the headline L1 test (`S-17`, `O-16`). |
+| `penny issue-spt --seller <id> --cap <amt> --expires <ts>` | `penny_issue_spt` | Checks a seller-locked, capped, expiring Shared Payment Token scope and writes an audit line. This version does not call Stripe, so no token is issued (`S-13`, `O-11`). |
+| `penny reconcile --since <ts> [--no-network]` | `penny_reconcile` | Explains the ledger and Stripe diff. This version does not call Stripe, so it compares nothing and says so; with `--no-network` it says "unknown, reconciling" (`S-09`, `O-09`). |
+| `penny webhook listen` | | Prints the raw-body webhook checklist, then runs `stripe listen --forward-to` (`S-01` to `S-03`). |
+| `penny meter create <name> --agg <sum\|count\|last> --unit <u>` | `penny_meter_create` | Records a Meter spec locally ("name it like a public API") and refuses a re-create or a bad aggregation. This version does not create the Meter in Stripe (`O-07`, `P-10`). |
+| `penny check-version [--api-version <v>]` | `penny_check_version` | Compares a version string with the pinned one and lists the fields to check by hand. It reads no code and no API response (`S-17`, `O-16`). |
 | `penny explain <topic>` | `penny_explain` | Asks the payments employee: BM25 over [`brain/`](brain/) gives a cited answer. |
 | `penny runs-view [--json]` | | Summarises the per-run log and the money-action audit trail. |
 
@@ -180,7 +184,7 @@ bounty loops belong to helios; auth to badge; the Postgres surface to acorn; the
 pebble. penny does not move real money.
 
 **For agents:** [AGENTS.md](AGENTS.md) is the operating guide (tools, the `stripe` rig, the boundary, the NOT-list),
-[llms.txt](llms.txt) maps every surface, [CLAUDE.md](CLAUDE.md) holds the voice and the law, and
+[llms.txt](llms.txt) maps every surface, [CLAUDE.md](CLAUDE.md) holds the law in detail and the billing rules, and
 [identity/SOUL.md](identity/SOUL.md) is the full persona.
 
 <!-- fleet:anatomy:start -->

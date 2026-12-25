@@ -20,14 +20,14 @@ import { JTBD0_LAW, PINNED_STRIPE_VERSION, memorySearchScript } from "../brain-r
 import { appendAudit } from "./audit.js";
 
 // ---------------------------------------------------------------------------
-// penny_wire — scaffold + self-test a billing surface; returns the step report.
-// Wraps buildWirePlan (the dispatch loop). dryRun is the default for the MCP face:
-// an MCP tool must not write to a target dir without an explicit instruction.
+// penny_wire — returns the ordered step plan for a billing surface.
+// Wraps buildWirePlan (the dispatch loop). The MCP face is a plan only: it never writes
+// files, even with targetDir or dryRun false. The CLI's --target writes the starter files.
 // ---------------------------------------------------------------------------
 export const wireSchema = {
   productSpec: z.string().describe("path to a product spec JSON (1 product + recurring + optional metered price)"),
-  targetDir: z.string().optional().describe("target dir to scaffold into; omit for a dry-run plan"),
-  dryRun: z.boolean().optional().describe("print the ordered step plan without touching Stripe (default true for MCP)"),
+  targetDir: z.string().optional().describe("ignored: this tool writes no files; use the CLI with --target to write"),
+  dryRun: z.boolean().optional().describe("echoed back only: this tool always returns the plan and never touches Stripe (default true)"),
 };
 
 export function wireTool(args: { productSpec: string; targetDir?: string; dryRun?: boolean }): {
@@ -50,8 +50,9 @@ export function wireTool(args: { productSpec: string; targetDir?: string; dryRun
     rendered: renderPlan(steps),
     dryRun,
     note:
-      "scaffold→verify→self-test loop. Self-test drives Checkout to complete and RE-FETCHES the canonical " +
-      "object (Corollary A) — it never trusts the redirect payload. [S-01/S-02/S-03/P-04]",
+      "This is a plan only: no files were written, Stripe was not called and no self-test ran. To write the " +
+      "starter files, run `penny wire --product <spec> --target <dir>`. When you self-test, re-fetch the canonical " +
+      "object (Corollary A) and never trust the redirect payload. [S-01/S-02/S-03/P-04]",
   };
 }
 
@@ -183,8 +184,8 @@ export function issueSptTool(args: {
     };
   }
   const { scope } = v;
-  // Test-mode placeholder id — penny never moves real money; live SPT issuance is behind the
-  // chairman checklist + the agentic-commerce feature flag (S2). Use the validated scope (unix-ms).
+  // Local placeholder id — penny never moves real money and never calls Stripe here. A live key is
+  // the maintainer's decision alone. Use the validated scope (unix-ms).
   const sptId = `spt_test_${scope.sellerId}_${scope.expiresAt}`;
   const auditId = appendAudit({
     action: "issue-spt",
@@ -281,7 +282,7 @@ export function meterCreateTool(args: { name: string; aggregation: string; unit:
 }
 
 // ---------------------------------------------------------------------------
-// penny_check_version — the L1 shape-contract test as a tool ($0). Reports drift.
+// penny_check_version — compares version strings ($0) and lists the fields to check by hand.
 // ---------------------------------------------------------------------------
 export const checkVersionSchema = {
   apiVersion: z.string().optional().describe("override the version to check (default: the pinned baseline)"),

@@ -9,7 +9,7 @@
 // Pairing: logs/runs.jsonl (THIS file) = every run's telemetry; logs/audit.jsonl (src/mcp/audit.ts)
 // = the narrower money-action trail written AT the action. runs-view aggregates both. NEVER throws
 // fatally — observability must not break a billing command (so it is safe to wire into the CLI
-// lifecycle). Neither log is gitignored (the ledger-is-truth law applied to penny's own telemetry).
+// lifecycle). Git ignores logs/, so both logs stay on the machine that wrote them.
 
 import { appendFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";

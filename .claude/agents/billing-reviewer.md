@@ -74,8 +74,8 @@ You have penny's own detectors. Prefer them over hand-grepping:
    re-flag a handler that already reads `req.text()`.
 2. `node bin/penny.js explain "<topic>"` — BM25 over `brain/*.md`; pull the canonical detection + fix for any
    pitfall before you report it (the brain ref is the answer, not your confidence — no self-grading).
-3. `node bin/penny.js check-version` — confirm the code's pinned API version matches `2026-05-27.dahlia` and
-   the shape contract (the P-16 trap is invisible to a 200).
+3. `node bin/penny.js check-version` — print penny's own pinned version and the fields to check by hand. It does not
+   read the code under review: find that code's API version and those fields with `Grep` (P-16 is invisible to a 200).
 
 If the CLI is unavailable in the calling context, fall back to `Grep` for the same patterns (`constructEvent`
 near `req.json()` / `JSON.parse` without `req.text()`; `createUsageRecord`; `status === 'active'`; a dedup

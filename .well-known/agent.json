@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1.0",
   "name": "penny",
-  "description": "The Energy fleet's payments / billing domain-expert employee. Wires correct Stripe test-mode billing into a product (checkout E2E + raw-body HMAC webhook + idempotent replay), reviews an existing integration against 21 known pitfalls, debugs a live billing incident against the ledger-is-truth law (JTBD-0: never infer money-state from a transport status), and issues scoped/capped/expiring agent-spend credentials. Boundary: product billing only — earning loops stay with helios. Pinned Stripe API version 2026-05-27.dahlia; test mode is the default. Powered by Energy.",
+  "description": "The Energy fleet's payments / billing domain-expert employee. Writes Stripe test-mode starter files (a pinned client, a raw-body HMAC webhook handler and an in-memory fulfilment stub), reviews an existing integration against 21 known pitfalls, debugs a live billing incident against the ledger-is-truth law (JTBD-0: never infer money-state from a transport status), and checks the scope of capped, expiring agent-spend credentials (it does not call Stripe, so no token is issued). Boundary: product billing only — earning loops stay with helios. Pinned Stripe API version 2026-05-27.dahlia; test mode is the default. Powered by Energy.",
   "version": "0.1.0",
   "provider": {
     "organization": "Energy",
@@ -19,12 +19,12 @@
   "skills": [
     {
       "id": "penny_wire",
-      "name": "Wire Stripe test-mode billing into a product",
-      "description": "THE acceptance test: scaffold a product + recurring + metered price + a current-Dahlia Checkout Session + a raw-body webhook handler into a target, then prove checkout completes E2E (re-fetch the canonical Session, not the redirect payload), the webhook is signature-verified over raw bytes, and replaying the same event is a no-op (idempotent). Test mode only. Maps to `penny wire`. (S-02/S-03/Corollary A.)",
+      "name": "Plan Stripe test-mode billing for a product",
+      "description": "Return the ordered scaffold, verify and self-test plan for a product spec: prices, a current-Dahlia Checkout Session, a raw-body webhook handler and idempotent replay. Plan only: it writes no files, does not call Stripe and proves no checkout. The CLI command `penny wire --target <dir>` writes three starter files. (S-02/S-03/Corollary A.)",
       "tags": ["payments", "stripe", "checkout", "webhook", "idempotency"],
       "examples": [
-        "Wire Stripe billing into this SaaS product spec and prove checkout + webhook + idempotent replay.",
-        "Scaffold a test-mode subscription with a metered price into /tmp/myapp."
+        "Give me the ordered plan to add Stripe checkout, a webhook and idempotent replay to this SaaS product spec.",
+        "Which steps does a test-mode subscription with a metered price need?"
       ]
     },
     {
@@ -49,12 +49,12 @@
     },
     {
       "id": "penny_issue_spt",
-      "name": "Issue a scoped agent-spend credential",
-      "description": "Issue a scoped/capped/expiring Shared Payment Token so an agent can pay without ever seeing the card — seller-locked, amount-capped, time-bounded, least-agency for money. Fuses with helios's balance-cap (import, never rebuild). Test mode; writes an append-only audit line. Maps to `penny issue-spt`. (S-13/O-11.)",
+      "name": "Check the scope of an agent-spend credential",
+      "description": "Check that a Shared Payment Token scope is seller-locked, amount-capped and time-bounded (least-agency for money), and write an append-only audit line. It does not call Stripe: no token is issued and the id is a local placeholder. Maps to `penny issue-spt`. (S-13/O-11.)",
       "tags": ["payments", "agent-spend", "spt", "least-agency"],
       "examples": [
-        "Issue a $50 spend token for agent X scoped to seller acme that expires in 1 hour.",
-        "Give my agent a capped, expiring payment credential it can use but not exfiltrate."
+        "Check a $50 spend scope for agent X, locked to seller acme, that expires in 1 hour.",
+        "Is this agent's payment credential scope capped, expiring and locked to one seller?"
       ]
     },
     {

@@ -3,7 +3,7 @@
 > **Read this first.** This is the invocation guide for **penny** — the Energy fleet's payments-billing
 > domain-expert employee. If you are a coding agent (Claude Code, energy, or a sibling employee) and you
 > have a billing task — wiring Stripe into a product, reviewing a checkout/webhook/subscription integration,
-> debugging a live billing incident, or issuing a scoped agent-spend credential — penny is your hands.
+> debugging a live billing incident, or checking the scope of an agent-spend credential — penny is your hands.
 > Operated mostly via the `penny` CLI + the MCP server (employee-first); the local cockpit is the chairman's
 > read-surface. Powered by Energy.
 
@@ -17,7 +17,43 @@ the metered event silently dropped at the period boundary.
 
 Pinned Stripe API version: **`2026-05-27.dahlia`** (Dahlia's 2026-03-25 cut shipped breaking changes —
 Checkout Session UI-mode enums + card-property requirements + 3DS-on-Payment-Records). Test mode is the
-default and the acceptance bar; `sk_live` only behind the chairman checklist.
+default and the acceptance bar; a live key is the maintainer's decision alone.
+
+## Build, test and evaluate
+
+- Set up with `pnpm install && pnpm build`. Build again after each change in `src/`: several tests run
+  `bin/penny.js`, which loads `dist/`.
+- `pnpm test` runs every Vitest file. If `.env` or the shell holds an `sk_test_` key, it also creates a product, a
+  price and a Checkout Session in that Stripe test account. `pnpm lint` type-checks.
+- `pnpm test:acceptance` runs the acceptance test alone. It blocks CI and uses test mode only.
+- Run `pnpm run eval`, then `pnpm run eval -- --level l2` and `pnpm run eval -- --level l3`. CI blocks on all three.
+- `pnpm test:cockpit` checks the browser cockpit. CI blocks on it too. Run it when you change `src/cockpit/`, `brain/` or
+  `eval/`. It rewrites the screenshots in `content/screenshots/cockpit/`. Install its browser once: `pnpm exec playwright install chromium`.
+- `penny` commands, and tests that run them, append to `logs/`, which Git ignores. Stage files by name, never with `git add -A`.
+- A bug fix comes with a test that fails without it.
+- Done means: build, lint, tests and all three evals pass, and README.md, AGENTS.md and llms.txt still describe what
+  the code does.
+- A push to main reaches users at once: the `npx -y -p github:naman10parikh/penny` commands install from it. Pushing a
+  `v*` tag publishes a public GitHub release (`.github/workflows/release.yml`).
+
+## Never
+
+- Never infer that money moved, or did not move, from a status code. THE LAW below says what to do instead.
+- Never use a live Stripe key to build, test or evaluate. Test mode reaches every check here.
+- Never print or commit a real key. Configs hold environment references only.
+- Never go around the write hook. It blocks any edit whose new text names the removed usage-records call (P-08), in
+  any file, including docs and `src/review/rules.ts`. If your edit needs that name, stop and ask a person.
+- Never rebuild what helios, badge or acorn own. See "The boundary" below.
+
+## Where the harness is
+
+- `CLAUDE.md` has the billing rules. `.claude/rules/core.md` loads in every Claude Code chat; the other rules in
+  `.claude/rules/` load only for matching files.
+- `.claude/skills/` and `.claude/agents/` are for work on this repository. The root `skills/` folder is penny's product.
+- `.claude/settings.json` wires four hooks: the billing guard and the session-start law in `hooks/`, and the
+  dangerous-command and secret guards in `.claude/hooks/`. Test the last two with
+  `node --test .claude/hooks/check-guards.mjs`.
+- Smaller models: to load `.claude/rules/steps/`, delete the whole `claudeMdExcludes` block in `.claude/settings.json` and the comma before it. Check that the file is still valid JSON, because the same file wires the four hooks.
 
 ## THE LAW it serves (JTBD-0)
 
@@ -37,10 +73,14 @@ Inside a clone: `pnpm install && pnpm build`, then `node bin/penny.js <command>`
 
 ```
 penny wire --product <spec> [--target <dir>] [--dry-run]
-                                 # THE acceptance test: scaffold Stripe test-mode billing into a target →
-                                 #   checkout E2E + raw-body HMAC webhook + idempotent replay. --dry-run prints
+                                 # write three starter files into --target: a pinned Stripe client, a raw-body
+                                 #   webhook handler and an in-memory fulfilment stub. Files with the same names are
+                                 #   overwritten. Add your own checkout, prices and database dedup before you ship.
+                                 #   The live check is in `pnpm test:acceptance`. --dry-run prints
                                  #   the ordered scaffold→verify→self-test step plan without touching Stripe.
-penny review <path>              # audit an existing billing integration against the 21 KNOWN-PITFALLS →
+penny review <path>              # scan JS and TS files for the 7 pitfalls a line match can find (P-04 P-05 P-08
+                                 #   P-14 P-15 P-16 P-18). Other languages are skipped and look clean. Check the other
+                                 #   14 in brain/KNOWN-PITFALLS.md by reading. Prints
                                  #   findings (pitfall id · file:line · severity · fix · brainRef). Exit non-zero
                                  #   when findings exist. (e.g. fixtures/bad-webhook.ts → P-04/P-14/P-08.)
 penny debug <symptom>            # root-cause a live billing incident via JTBD-0 (e.g. "every webhook 400s" →
@@ -52,13 +92,15 @@ penny reconcile --since <ts> [--no-network]
                                  # explain the ledger vs Stripe diff. This version does not call Stripe, so it
                                  #   diffs nothing and says so. --no-network degrades to
                                  #   "unknown, reconciling" (JTBD-0). (S-09 / O-09.)
-penny webhook listen             # wrap `stripe listen --forward-to` + raw-body HMAC self-test (S-01/S-02/S-03).
+penny webhook listen             # print the raw-body webhook checklist, then run `stripe listen --forward-to`
+                                 #   (S-01/S-02/S-03). It tests nothing itself. --print-only skips the stripe CLI.
 penny meter create <name> --agg <sum|count|last> --unit <u>
                                  # record a Meter spec locally ("name it like a public API"); refuses re-create
                                  #   + bad agg (O-07 / P-10). This version does not create the meter in Stripe.
 penny check-version [--api-version <v>]
-                                 # contract-test the pinned API-version shape your code reads ($0, no live API).
-                                 #   The headline L1 contract test (S-17 / O-16).
+                                 # compare a version string with the pinned one and list the fields to check by
+                                 #   hand. It reads no code and no API response, so exit 0 does not prove the shape
+                                 #   (S-17 / O-16).
 penny explain <topic>            # ask-the-employee: BM25 over brain/ → cited answer. The cockpit shares this.
 penny runs-view [--json]         # aggregate the per-run log + the money-action audit trail (observability).
 penny --help | --version         # standard; exit 0 / non-zero.
@@ -72,13 +114,13 @@ runs the local build (`node dist/mcp/server.js`) beside `@stripe/mcp` and the ot
 raw `@stripe/mcp` passthrough (penny *lists* `@stripe/mcp` for raw operations, it does not merely wrap it).
 A JSON-RPC `tools/list` returns exactly 8 tools:
 
-- `penny_wire({ productSpec, targetDir?, dryRun? })` → scaffolds + self-tests billing; returns a step report.
-- `penny_review_integration({ path })` → `[{ pitfallId, file, line, severity, fix, brainRef }]`.
-- `penny_debug({ symptom, context? })` → `{ rootCause, jtbdLaw, brainRef, fix }`.
+- `penny_wire({ productSpec, targetDir?, dryRun? })` → `{ steps, rendered, dryRun, note }`: the ordered plan only. It writes no files, even with `targetDir`; use the CLI with `--target` to write.
+- `penny_review_integration({ path })` → `{ findings: [{ pitfallId, brainRef, severity, file, line, title, fix }], count, clean }`. `clean: true` covers only the 7 scanned pitfalls.
+- `penny_debug({ symptom, context? })` → `{ jtbdLaw, matches: [{ rootCause, brainRef, fix }] }`. It matches keywords; an empty `matches` means no known tell, not no bug.
 - `penny_issue_spt({ sellerId, capAmount, expiresAt, agentId })` → checked scope, audit-log id and a local placeholder id (no Stripe call, no token).
 - `penny_reconcile({ since })` → `{ divergences[], alarmed }`, always empty: this version does not call Stripe, and its note says so.
 - `penny_meter_create({ name, aggregation, unit })` → the recorded spec or a refusal (immutability guard). No Stripe Meter is created.
-- `penny_check_version({ apiVersion? })` → `{ shapeOk, fieldsChecked[], drift[] }` (the L1 contract test).
+- `penny_check_version({ apiVersion? })` → `{ shapeOk, pinnedBaseline, reporting, fieldsChecked[], drift[] }`. `shapeOk` means only that the version strings match. No response is read.
 - `penny_explain({ question })` → cited brain answer (BM25 over `brain/`).
 
 Dual-mode: **stdio local now**; hosted-OAuth is documented-deferred. Env-ref keys only — no literal secrets
@@ -86,8 +128,8 @@ in `.mcp.json` or `.mcp.dev.json`.
 
 ## The `stripe` CLI — penny's webhook self-test rig
 
-penny self-tests every webhook claim against Stripe **test mode** via the official `stripe` CLI — it is the
-self-test rig, not a runtime dependency of the product:
+Use the official `stripe` CLI to check a webhook by hand in Stripe **test mode**. It is not a runtime dependency
+of the product:
 
 - `stripe listen --forward-to localhost:<port>/webhook` — forward live test-mode events to a local handler;
   prints the `whsec_…` signing secret. `penny webhook listen` wraps this.
@@ -95,12 +137,12 @@ self-test rig, not a runtime dependency of the product:
   (`constructEvent` over `req.text()` succeeds; a tampered body is rejected — S-03/P-04).
 - `stripe fixtures <file>` — drive a scripted multi-event scenario (subscription lifecycle, metered flush).
 
-Install via `scripts/install-stripe-cli.sh`. The acceptance test (`pnpm test:acceptance`) and every webhook
-golden task lean on this rig; CI installs it before the `acceptance` job.
+Install via `scripts/install-stripe-cli.sh`. The automated tests do not call it, although CI installs it: they
+sign events locally with `Stripe.webhooks.generateTestHeaderString`.
 
 ## Sub-agents (delegate fresh-context payments work)
 
-Two scoped personas in `.claude/agents/` (flat), each declaring an explicit `model:` tier and citing the brain:
+penny's two scoped personas in `.claude/agents/` (flat; the other agents there are repository tools), each citing the brain:
 
 - **`billing-reviewer`** — audits a billing-code tree against the 21 KNOWN-PITFALLS *before* it ships
   (raw-body HMAC P-04, dedup-after-side-effect P-02, dead `createUsageRecord` P-08, `status==='active'`
@@ -112,6 +154,8 @@ Two scoped personas in `.claude/agents/` (flat), each declaring an explicit `mod
 ## The boundary — billing, NOT earning (the NOT-list)
 
 penny is helios's product-side twin. It handles the **charge** side; helios handles the **earn** side.
+penny's scope is product billing only: checkout, subscriptions, webhooks, metering, tax and agent-spend credentials
+(issuing and scoping the credential, the consent UX, and reconciling the ledger with the provider).
 
 - **NOT earning strategy / trading / bounty loops** → **helios**. penny hands an earning-loop request to helios.
 - **NOT the spend ledger / per-loop caps / per-agent virtual-card P&L** → helios `funding/state.ts`. penny
@@ -122,8 +166,7 @@ penny is helios's product-side twin. It handles the **charge** side; helios hand
 - **NOT the web framework / mobile shell** → **pixel / pebble**. penny's cockpit is a stdlib server, not a Next app.
 - **NOT a generic Stripe wrapper.** If the ask is "just call the Stripe SDK," penny points at `stripe-node`;
   its value is the gotchas around the call (the 16 OPINIONS, 21 PITFALLS).
-- **NOT real money movement.** Test mode is the default and the acceptance bar; `sk_live_…` only behind the
-  chairman checklist. penny does not move real money.
+- **NOT real money movement.** penny does not move real money.
 
 ## The brain (penny's expertise — query it before you trust it)
 
@@ -141,10 +184,10 @@ The six expertise artifacts under `brain/` are penny's mastery. Query them with 
 
 ## Related surfaces
 
-- `CLAUDE.md` — penny's Claude Code operating doc (the voice, THE LAW, the cluster order).
+- `CLAUDE.md` — penny's Claude Code operating doc (THE LAW in detail, the billing rules, the MCP config, commits).
 - `identity/SOUL.md` — the full persona (Identity → Personality → Boundaries).
 - `llms.txt` — the agent-readable map of every doc and surface in this repo.
 - `.well-known/agent.json` — the A2A agent card (name / description / endpoint / capabilities).
 - `.claude-plugin/plugin.json` — the Claude Code plugin (5 skills, 2 sub-agents, the MCP server; its 2 hooks are in
-  `hooks/hooks.json`), listed by `.claude-plugin/marketplace.json`. The older `manifest.json` documents the bundle.
+  `hooks/hooks.json`), listed by `.claude-plugin/marketplace.json`. The older `.claude-plugin/manifest.json` documents the bundle.
 - `gemini-extension.json` — the Gemini CLI extension.

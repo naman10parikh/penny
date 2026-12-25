@@ -2,7 +2,7 @@
 
 > Payments and billing wired correctly, for products and their agents: an agent-native, self-improving payments employee that coding agents call through a CLI, an MCP server and skills.
 
-penny is a senior payments engineer as a tool. It wires correct Stripe test-mode billing into a product, reviews an integration against 21 known pitfalls, debugs a live incident against the ledger-is-truth law, and issues scoped, capped, expiring agent-spend credentials. Boundary: product billing only; earning loops stay with helios.
+penny is a senior payments engineer as a tool. It wires correct Stripe test-mode billing into a product, reviews an integration against 21 known pitfalls, debugs a live incident against the ledger-is-truth law, and checks the scope of capped, expiring agent-spend credentials. Boundary: product billing only; earning loops stay with helios.
 
 THE LAW (JTBD-0): the ledger is the truth, not the status code. Never infer money-state from a transport status; reconcile, or say "unknown, reconciling." Pinned Stripe API version: `2026-05-27.dahlia`. Test mode is the default and the acceptance bar.
 
@@ -11,7 +11,7 @@ Run it from GitHub with no clone: `npx -y -p github:naman10parikh/penny penny --
 ## Start here
 
 - [AGENTS.md](./AGENTS.md): what penny does, how to invoke every CLI and MCP tool, the boundary, the NOT-list and the `stripe` self-test rig.
-- [CLAUDE.md](./CLAUDE.md): the Claude Code operating doc for this repository (the voice, THE LAW, the cluster order); it imports AGENTS.md.
+- [CLAUDE.md](./CLAUDE.md): the Claude Code operating doc for this repository (THE LAW in detail, the billing rules, the MCP config, commits); it imports AGENTS.md.
 - [README.md](./README.md): what it is, the quick start, and how to install it in any coding agent.
 
 ## Identity
@@ -22,14 +22,14 @@ Run it from GitHub with no clone: `npx -y -p github:naman10parikh/penny penny --
 
 ## CLI (`penny`; exit 0 or non-zero)
 
-- [wire](./src/wire/command.ts): `penny wire --product <spec> [--target <dir>] [--dry-run]` is the acceptance test: Stripe test-mode billing with checkout E2E, a raw-body HMAC webhook and idempotent replay.
-- [review](./src/review/command.ts): `penny review <path>` audits a billing integration against the 21 known pitfalls (pitfall id, file:line, severity, fix, brain ref); non-zero exit when findings exist.
+- [wire](./src/wire/command.ts): `penny wire --product <spec> [--target <dir>] [--dry-run]` writes three starter files: a pinned Stripe client, a raw-body webhook handler and an in-memory fulfilment stub. It does not call Stripe.
+- [review](./src/review/command.ts): `penny review <path>` scans JavaScript and TypeScript for 7 of the 21 known pitfalls (pitfall id, file:line, severity, fix, brain ref); non-zero exit when findings exist. A clean run is not a full review.
 - [debug](./src/cli/debug.ts): `penny debug <symptom>` root-causes a live billing incident via JTBD-0 (for example "every webhook 400s" leads to P-04/S-03).
-- [issue-spt](./src/cli/issue-spt.ts): `penny issue-spt --seller <id> --cap <amt> --expires <ts>` issues a scoped, capped, expiring Shared Payment Token in test mode.
-- [reconcile](./src/cli/reconcile.ts): `penny reconcile --since <ts> [--no-network]` diffs the internal ledger against Stripe; with no network it says "unknown, reconciling."
-- [webhook](./src/cli/webhook.ts): `penny webhook listen` wraps `stripe listen --forward-to` with a raw-body HMAC self-test.
-- [meter](./src/cli/meter.ts): `penny meter create <name> --agg <sum|count|last> --unit <u>` creates a near-immutable Meter and refuses a re-create or a bad aggregation.
-- [check-version](./src/cli/check-version.ts): `penny check-version [--api-version <v>]` contract-tests the pinned API-version shape your code reads (no live API).
+- [issue-spt](./src/cli/issue-spt.ts): `penny issue-spt --seller <id> --cap <amt> --expires <ts>` checks a scoped, capped, expiring Shared Payment Token scope and writes an audit line. It does not call Stripe, so no token is issued.
+- [reconcile](./src/cli/reconcile.ts): `penny reconcile --since <ts> [--no-network]` explains the ledger and Stripe diff. It does not call Stripe, so it compares nothing; with `--no-network` it says "unknown, reconciling."
+- [webhook](./src/cli/webhook.ts): `penny webhook listen` prints the raw-body webhook checklist, then runs `stripe listen --forward-to`.
+- [meter](./src/cli/meter.ts): `penny meter create <name> --agg <sum|count|last> --unit <u>` records a Meter spec locally and refuses a re-create or a bad aggregation. It does not create the Meter in Stripe.
+- [check-version](./src/cli/check-version.ts): `penny check-version [--api-version <v>]` compares a version string with the pinned one and lists the fields to check by hand. It reads no code and no API response.
 - [explain](./src/cli/explain.ts): `penny explain <topic>` asks the brain (BM25 over `brain/`) for a cited answer.
 - [runs-view](./src/obs/runs-view.ts): `penny runs-view [--json]` summarises the run log and the money-action audit trail.
 
@@ -37,7 +37,7 @@ Run it from GitHub with no clone: `npx -y -p github:naman10parikh/penny penny --
 
 - [scripts/install-stripe-cli.sh](./scripts/install-stripe-cli.sh): installs the `stripe` CLI.
 - `stripe listen --forward-to localhost:<port>/webhook` forwards test-mode events and prints the signing secret (`penny webhook listen` wraps it); `stripe trigger checkout.session.completed` fires a known event; `stripe fixtures <file>` drives a scripted scenario.
-- [test/acceptance/](./test/acceptance): the acceptance test, which leans on this rig.
+- [test/acceptance/](./test/acceptance): the acceptance test. It signs events locally and does not call the `stripe` CLI.
 
 ## MCP server (`penny-mcp`, 8 tools; a taste layer, not a raw `@stripe/mcp` passthrough)
 
@@ -73,7 +73,7 @@ Run it from GitHub with no clone: `npx -y -p github:naman10parikh/penny penny --
 - [.claude-plugin/plugin.json](./.claude-plugin/plugin.json): the Claude Code plugin (skills, sub-agents, MCP server); install with `/plugin marketplace add naman10parikh/penny`.
 - [.claude-plugin/marketplace.json](./.claude-plugin/marketplace.json): the one-plugin marketplace.
 - [hooks/hooks.json](./hooks/hooks.json): the plugin's two hooks (the dead-API and raw-body guard, and the session-start law).
-- [.claude/settings.json](./.claude/settings.json): the same two hooks for work inside this repository.
+- [.claude/settings.json](./.claude/settings.json): the same two hooks for work inside this repository, plus the dangerous-command and secret guards in `.claude/hooks/`.
 - [gemini-extension.json](./gemini-extension.json): the Gemini CLI extension.
 - [workflows/rsi.workflow.js](./workflows/rsi.workflow.js): the deterministic, tokenless nightly loop (`node workflows/rsi.workflow.js --deterministic`).
 - [dsip.json](./dsip.json): the self-improvement contract (eval-gated, no self-grading, git snapback).
