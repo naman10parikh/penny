@@ -14,21 +14,45 @@ export interface PitfallRule {
   readonly title: string;
   /** the fix penny prescribes */
   readonly fix: string;
-  /** detector: returns true if the line is a hit */
-  readonly detect: (line: string) => boolean;
+  /** the rule runs only on a file whose path or text matches this; no hint means every file */
+  readonly fileHint?: RegExp;
+  /** detector: returns true if the line is a hit. `source` is the whole file; the line starts at `at` in it. */
+  readonly detect: (line: string, source: string, at: number) => boolean;
+}
+
+/** The text without its comments. Strings stay as they are. */
+function dropComments(text: string): string {
+  return text.replace(
+    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\/.*|\/\*[\s\S]*?\*\//g,
+    "$1",
+  );
+}
+
+/** The text inside the innermost braces around `at`, or the whole source when there are none. */
+function blockAround(source: string, at: number): string {
+  let start = at;
+  for (let depth = 0; start > 0; start -= 1) {
+    const c = source[start - 1];
+    if (c === "}") depth += 1;
+    else if (c === "{" && depth-- === 0) break;
+  }
+  let end = at;
+  for (let depth = 0; end < source.length; end += 1) {
+    const c = source[end];
+    if (c === "{") depth += 1;
+    else if (c === "}" && depth-- === 0) break;
+  }
+  return source.slice(start, end);
 }
 
 /** Does the file (joined) read raw bytes anywhere? Used to suppress the P-04 false-positive
  *  when a handler already does the right thing. */
 export function readsRawBody(source: string): boolean {
   // Drop comments first: `// TODO: use req.text()` reads nothing. Strings are kept, so "/hooks/*" opens no comment.
-  const fileText = source.replace(
-    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\/.*|\/\*[\s\S]*?\*\//g,
-    "$1",
-  );
-  if (/req\.text\(\)|express\.raw|bodyParser:\s*false|await\s+request\.text\(\)/.test(fileText)) return true;
-  // The name alone proves nothing: `rawBody = await req.json()` is parsed JSON, the P-04 bug itself.
-  return /rawBody/.test(fileText) && !/\brawBody\b[^=;\n]*=(?![=>])[^;\n]*\b(req|request)\.json\(\)/.test(fileText);
+  const fileText = dropComments(source);
+  if (/req\.text\(\)|express\.raw|bodyParser\.raw|(?<![.\w])raw\(\{|bodyParser:\s*false|await\s+request\.text\(\)/.test(fileText)) return true;
+  // The name alone proves nothing: `rawBody = await req.json()` is parsed JSON, the P-04 bug itself, and so is `rawBody = JSON.stringify(body)`.
+  return /rawBody/.test(fileText) && !/\brawBody\b[^=;\n]*=(?![=>])[^;\n]*(\b(req|request)\.json\(\)|JSON\.stringify\()/.test(fileText);
 }
 
 export const RULES: readonly PitfallRule[] = [
@@ -38,8 +62,14 @@ export const RULES: readonly PitfallRule[] = [
     severity: "high",
     title: "Webhook body parsed/reserialized before constructEvent — HMAC will not byte-match",
     fix: "Read RAW bytes (req.text() / express.raw), disable the body parser on the route; pass the raw string to constructEvent.",
+    fileHint: /webhook|constructEvent|signature/i,
     // `req.json()` / `request.json()` / JSON.parse on the body in a webhook context.
-    detect: (line) => /\b(req|request)\.json\(\)/.test(line) || /JSON\.parse\([^)]*body/.test(line),
+    detect: (line, source) =>
+      /\b(req|request)\.json\(\)/.test(line) ||
+      /JSON\.parse\([^)]*body/.test(line) ||
+      // Express: the JSON parser has already run when req.body reaches constructEvent.
+      (/\b(express|bodyParser)\.json\(/.test(dropComments(line)) &&
+        /constructEvent(Async)?\(\s*(JSON\.stringify\(\s*)?(req|request)\.body\b/.test(dropComments(source))),
   },
   {
     pitfallId: "P-08",
@@ -47,7 +77,10 @@ export const RULES: readonly PitfallRule[] = [
     severity: "high",
     title: "Dead usage-records API (createUsageRecord) — removed since Basil",
     fix: "Use Meters + v1/billing/meter_events; metered prices require a backing Meter.",
-    detect: (line) => /createUsageRecord/.test(line) || /usage_type:\s*['"]metered['"]/.test(line),
+    // A metered price is fine when the same object names its meter.
+    detect: (line, source, at) => /createUsageRecord/.test(line) ||
+      (/usage_type:\s*['"]metered['"]/.test(line) &&
+        !/\bmeter['"]?\s*([:,]|$)/.test(dropComments(blockAround(source, at + line.indexOf("usage_type"))))),
   },
   {
     pitfallId: "P-14",
@@ -55,6 +88,8 @@ export const RULES: readonly PitfallRule[] = [
     severity: "high",
     title: "Entitlement keyed off raw subscription.status === 'active' (grace-period abuse)",
     fix: "Key entitlement off YOUR derived paid-through date, never the raw status string.",
+    // In billing code any object may hold the subscription; elsewhere `user.status` is not this pitfall.
+    fileHint: /subscri|sub\b|stripe|billing|entitle/i,
     // `!==` is the same gate written as a guard clause: `if (sub.status !== 'active') return deny();`
     detect: (line) => /\.status\s*[!=]==?\s*['"]active['"]/.test(line),
   },
@@ -64,10 +99,18 @@ export const RULES: readonly PitfallRule[] = [
     severity: "high",
     title: "Reads subscription.current_period_end (moved to the item level at Basil → undefined/NaN)",
     fix: "Read subscription.items.data[0].current_period_end; own a CI shape-contract test pinned to your API version.",
-    // The top-level field access (not the item-level path).
-    detect: (line) =>
-      /subscription\.current_period_end/.test(line) ||
-      (/\bcurrent_period_end\b/.test(line) && !/items\.data/.test(line) && !/item/.test(line)),
+    // The top-level field access (not the item-level path). The object that is read decides, not other words on the line.
+    detect: (line, source) => {
+      if (/subscription\.current_period_end/.test(line)) return true;
+      if (!/\bcurrent_period_end\b/.test(line) || /\bitems\b/.test(line)) return false;
+      const owner = /(\w+)(?:\([^()]*\)|\[[^\]]*\]|[?!])*\.current_period_end\b/.exec(line)?.[1];
+      if (!owner) return !/item/.test(line);
+      if (/item/i.test(owner)) return false;
+      // After `const first = sub.items.data[0]`, first.current_period_end is the item-level read.
+      // No `{` or `=` in between: items.data inside an argument object or a callback says nothing about the result.
+      const declared = `\\b(?:const|let|var)\\s+\\[?${owner}\\]?\\s*(?::[^=;\\n]*)?(?:=|of\\b)\\s*`;
+      return !new RegExp(`${declared}[^;\\n{=]*(?:\\.items[?!]*\\.data\\b|\\bitems\\[)`).test(source);
+    },
   },
   {
     pitfallId: "P-18",
@@ -76,7 +119,20 @@ export const RULES: readonly PitfallRule[] = [
     title: "Treats a non-2xx as 'no money moved' (a 500 may have charged)",
     fix: "On a non-2xx, reconcile by idempotency key / re-query before retrying — never assume the charge didn't happen.",
     // retry-on-error without an idempotency key in the same line/area.
-    detect: (line) => /catch[\s\S]*retry/i.test(line) && !/idempotency/i.test(line),
+    detect: (line, source, at) => {
+      if (/catch[\s\S]*retry/i.test(line) && !/idempotency/i.test(line)) return true;
+      // The usual form: a retry call on a later line of the catch block, in code that moves money.
+      const open = /\bcatch\b[^{;]*\{/.exec(line);
+      if (!open) return false;
+      const body = dropComments(blockAround(source, at + open.index + open[0].length));
+      return (
+        /\bretry(?!able)\w*\(/i.test(body) &&
+        // Looking the payment up first is the prescribed fix.
+        !/reconcil|\.(retrieve|search|list)\(/i.test(body) &&
+        !/idempotency/i.test(dropComments(blockAround(source, at + open.index))) &&
+        /stripe|payment|charge|invoice|refund|checkout|subscri/i.test(source)
+      );
+    },
   },
   {
     pitfallId: "P-15",
@@ -86,7 +142,7 @@ export const RULES: readonly PitfallRule[] = [
     fix: "Set tax_behavior explicitly per price/currency (USD/CAD exclusive, others inclusive); assert it in a test.",
     // creating a price/recurring without tax_behavior on the same construct is hard to detect
     // per-line; flag explicit default-tax reliance.
-    detect: (line) => /tax_behavior:\s*['"]?(default|unspecified)['"]?/.test(line),
+    detect: (line) => /tax_behavior:\s*['"]?(default|unspecified)\b/.test(line),
   },
   {
     pitfallId: "P-05",
@@ -94,6 +150,7 @@ export const RULES: readonly PitfallRule[] = [
     severity: "low",
     title: "Idempotency key that is not per-operation / may be reused across param sets",
     fix: "Use a UUID v4 per logical operation; don't reuse a key across different params; don't retry past the 24h window.",
-    detect: (line) => /idempotencyKey:\s*['"][a-zA-Z0-9_-]{1,12}['"]/.test(line),
+    // A fixed string of any length is reused on every call. `'order-' + id` is not fixed.
+    detect: (line) => /idempotencyKey:\s*['"][a-zA-Z0-9_-]+['"](?!\s*\+)/.test(line),
   },
 ];

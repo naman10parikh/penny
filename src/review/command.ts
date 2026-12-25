@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { Command } from "commander";
 import chalk from "chalk";
-import { scanPath, type Finding } from "./scan.js";
+import { scanTree, type Finding } from "./scan.js";
 
 const SEV_COLOR = {
   high: chalk.red,
@@ -26,16 +26,28 @@ export function registerReview(program: Command): void {
         process.exit(1);
       }
 
-      const findings = scanPath(path);
+      const { findings, filesScanned, skipped } = scanTree(path);
+      // A scan that read nothing, or not everything, must not pass a gate.
+      const incomplete = filesScanned === 0 || skipped.length > 0;
+      for (const s of skipped) {
+        process.stderr.write(chalk.yellow(`penny review: could not read ${s}, so it was not scanned.\n`));
+      }
+      if (filesScanned === 0) {
+        process.stderr.write(chalk.red(`penny review: no JavaScript or TypeScript file was scanned in ${path}.\n`));
+      }
 
       if (opts.json) {
         process.stdout.write(JSON.stringify(findings, null, 2) + "\n");
         // Not process.exit(): it drops whatever a pipe has not taken yet, and the JSON arrives cut off.
-        process.exitCode = findings.length > 0 ? 1 : 0;
+        process.exitCode = findings.length > 0 || incomplete ? 1 : 0;
         return;
       }
 
       if (findings.length === 0) {
+        if (incomplete) {
+          process.exitCode = 1;
+          return;
+        }
         process.stdout.write(chalk.green(`penny review: no known-pitfall signatures found in ${path}.\n`));
         process.exit(0);
       }

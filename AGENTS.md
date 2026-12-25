@@ -79,10 +79,10 @@ penny wire --product <spec> [--target <dir>] [--dry-run]
                                  #   The live check is in `pnpm test:acceptance`. --dry-run prints
                                  #   the ordered scaffold→verify→self-test step plan without touching Stripe.
 penny review <path>              # scan JS and TS files for the 7 pitfalls a line match can find (P-04 P-05 P-08
-                                 #   P-14 P-15 P-16 P-18). Other languages are skipped and look clean. Check the other
+                                 #   P-14 P-15 P-16 P-18). Other languages are skipped, so in a mixed tree they look clean. Check the other
                                  #   14 in brain/KNOWN-PITFALLS.md by reading. Prints
                                  #   findings (pitfall id · file:line · severity · fix · brainRef). Exit non-zero
-                                 #   when findings exist. (e.g. fixtures/bad-webhook.ts → P-04/P-14/P-08.)
+                                 #   when findings exist, a file cannot be read or no file was scanned. (e.g. fixtures/bad-webhook.ts → P-04/P-14/P-08.)
 penny debug <symptom>            # root-cause a live billing incident via JTBD-0 (e.g. "every webhook 400s" →
                                  #   P-04/S-03 raw-body footgun). Never infers money-state from a status code.
 penny issue-spt --seller <id> --cap <amt> --expires <ts> [--agent <id>]
@@ -115,7 +115,7 @@ raw `@stripe/mcp` passthrough (penny *lists* `@stripe/mcp` for raw operations, i
 A JSON-RPC `tools/list` returns exactly 8 tools:
 
 - `penny_wire({ productSpec, targetDir?, dryRun? })` → `{ steps, rendered, dryRun, note }`: the ordered plan only. It writes no files, even with `targetDir`; use the CLI with `--target` to write.
-- `penny_review_integration({ path })` → `{ findings: [{ pitfallId, brainRef, severity, file, line, title, fix }], count, clean }`. `clean: true` covers only the 7 scanned pitfalls.
+- `penny_review_integration({ path })` → `{ findings: [{ pitfallId, brainRef, severity, file, line, title, fix }], count, clean, filesScanned, skipped }`. `clean: true` covers only the 7 scanned pitfalls. It is false when no file was scanned or when `skipped` lists a path that could not be read.
 - `penny_debug({ symptom, context? })` → `{ jtbdLaw, matches: [{ rootCause, brainRef, fix }] }`. It matches keywords; an empty `matches` means no known tell, not no bug.
 - `penny_issue_spt({ sellerId, capAmount, expiresAt, agentId })` → checked scope, audit-log id and a local placeholder id (no Stripe call, no token).
 - `penny_reconcile({ since })` → `{ divergences[], alarmed }`, always empty: this version does not call Stripe, and its note says so.
