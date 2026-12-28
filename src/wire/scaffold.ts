@@ -4,7 +4,7 @@
 // and billing_mode (S-17/P-17) and sets tax_behavior explicitly per currency (S-16/O-14). These
 // are the artifacts the acceptance test (E4) and the sandbox (E7) drive. Test mode only.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProductSpec } from "./spec.js";
 import { PINNED_STRIPE_VERSION } from "../brain-refs.js";
@@ -14,16 +14,12 @@ export interface ScaffoldResult {
   readonly files: readonly string[];
 }
 
-/** Write the billing surface for `spec` into `targetDir`. Returns the files written. */
+/** Write the billing surface for `spec` into `targetDir`. Returns the files written. Throws, and writes nothing, when one
+ *  of them is there already with other content: fulfill.ts is where the user puts their own code. */
 export function writeScaffold(spec: ProductSpec, targetDir: string): ScaffoldResult {
-  mkdirSync(targetDir, { recursive: true });
-  const files: string[] = [];
-
+  const generated = new Map<string, string>();
   const write = (rel: string, contents: string): void => {
-    const abs = join(targetDir, rel);
-    mkdirSync(join(abs, ".."), { recursive: true });
-    writeFileSync(abs, contents, "utf8");
-    files.push(rel);
+    generated.set(rel, contents);
   };
 
   // 1. The Stripe client — pinned API version (S-17 / O-16). Never trust the SDK default.
@@ -90,5 +86,15 @@ export async function fulfillOnce(eventId: string, eventType: string): Promise<v
 `,
   );
 
+  const files = [...generated.keys()];
+  const changed = files.filter((rel) => {
+    const abs = join(targetDir, rel);
+    return existsSync(abs) && readFileSync(abs, "utf8") !== generated.get(rel);
+  });
+  if (changed.length > 0) {
+    throw new Error(`${changed.join(", ")} already in ${targetDir} with other content. Nothing was written. Choose another --target, or move them first.`);
+  }
+  mkdirSync(targetDir, { recursive: true });
+  for (const [rel, contents] of generated) writeFileSync(join(targetDir, rel), contents, "utf8");
   return { targetDir, files };
 }

@@ -125,6 +125,7 @@ The pinned Stripe API version is `2026-05-27.dahlia`. Test mode is the default a
 **The starter files.** `penny wire --product examples/saas-pro.json --target /tmp/penny-acceptance` writes three files: a
 Stripe client pinned to the API version, a raw-body webhook handler and a fulfilment stub. The stub remembers event ids
 in memory only, so a restart forgets them. Add your own prices, Checkout Session and database dedup before you ship.
+A second run never overwrites a starter file that you changed: it writes nothing and says which file is in the way.
 
 **The acceptance test** is `pnpm test:acceptance`. It checks three things in CI, in test mode only:
 

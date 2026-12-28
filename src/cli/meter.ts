@@ -108,7 +108,7 @@ export function registerMeter(program: Command): void {
       if ([nowMs, period?.startMs, period?.endMs].some((ms) => Number.isNaN(ms))) {
         process.stderr.write(
           chalk.red(
-            `penny meter validate-event: REJECTED. --now, --period-start and --period-end must be unix-ms or an ISO date. [S-09/P-09]\n`,
+            `penny meter validate-event: REJECTED. --now, --period-start and --period-end must be unix-ms or an ISO date; a time needs its zone, such as 10:00Z. [S-09/P-09]\n`,
           ),
         );
         process.exit(1);

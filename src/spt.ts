@@ -19,9 +19,9 @@ export type SptValidation =
   | { readonly ok: true; readonly scope: SptScope }
   | { readonly ok: false; readonly reason: string };
 
-/** A whole ISO date: the day, then an optional time, then an optional zone. */
+/** A whole ISO date: the day (which starts at midnight UTC), then an optional time with its zone. */
 const ISO_DATE =
-  /^(\d{4}-\d{2}(?:-\d{2})?)(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?: ?(?:Z|UTC|GMT|[+-][01]\d(?::?[0-5]\d)?))?)?$/i;
+  /^(\d{4}-\d{2}(?:-\d{2})?)(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)? ?(?:Z|UTC|GMT|[+-][01]\d(?::?[0-5]\d)?))?$/i;
 
 /**
  * Parse an `--expires` / `expiresAt` value into a unix-ms number. Accepts either a unix-ms number
@@ -39,6 +39,8 @@ export function parseExpiry(raw: string | number): number | undefined {
   // do not guess an expiry.
   const iso = ISO_DATE.exec(trimmed);
   if (!iso) return undefined;
+  // A time without a zone is refused too: Date.parse takes the zone of the machine, so the same text would end a token
+  // at different moments on two machines.
   // It also moves a day that does not exist: 2027-06-31 becomes 1 July.
   const day = Date.parse(iso[1]);
   if (Number.isNaN(day) || !new Date(day).toISOString().startsWith(iso[1])) return undefined;
@@ -67,6 +69,10 @@ export function validateSptScope(input: {
   if (!input.sellerId || input.sellerId.trim().length === 0) {
     return { ok: false, reason: "SPT must be seller-locked (--seller required). [O-11]" };
   }
+  // "acct_1,acct_2" and "*" are recorded as locked but name no one seller.
+  if (/[\s,;|*]/.test(input.sellerId)) {
+    return { ok: false, reason: "SPT must be locked to one seller (--seller is one id, with no space, comma or *). [O-11]" };
+  }
   if (input.capAmount === undefined || !Number.isFinite(input.capAmount) || input.capAmount <= 0) {
     return { ok: false, reason: "SPT must be amount-capped (--cap must be a positive whole number, 4999 for $49.99). [O-11]" };
   }
@@ -78,7 +84,7 @@ export function validateSptScope(input: {
     };
   }
   if (input.expiresAt === undefined || !Number.isFinite(input.expiresAt)) {
-    return { ok: false, reason: "SPT must be time-expiring (--expires must be unix-ms or an ISO date that exists). [O-11]" };
+    return { ok: false, reason: "SPT must be time-expiring (--expires must be unix-ms or an ISO date that exists; a time needs its zone, such as 10:00Z). [O-11]" };
   }
   // An ISO date ends with the year 9999. A larger number is no date anyone meant: unix time in microseconds, read as
   // milliseconds, is about the year 59000. Such a token would never expire.

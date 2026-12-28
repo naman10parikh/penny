@@ -31,6 +31,12 @@ describe("SPT expiry · only unix-ms or an ISO date (O-11)", () => {
     expect(parseExpiry("2027-01-12 10:00 UTC")).toBe(Date.UTC(2027, 0, 12, 10));
   });
 
+  it("refuses a time without its zone, which Date.parse reads in the zone of the machine", () => {
+    expect(parseExpiry("2027-01-12T10:00")).toBeUndefined(); // was 10:00 in Seattle or 10:00 in Delhi
+    expect(parseExpiry("2027-01-12 10:00:30.5")).toBeUndefined();
+    expect(parseExpiry("2027-01-12T10:00+05:30")).toBe(Date.UTC(2027, 0, 12, 4, 30));
+  });
+
   it("still accepts ISO dates and unix-ms", () => {
     expect(parseExpiry("2027-01-12")).toBe(Date.UTC(2027, 0, 12));
     expect(parseExpiry("2027-01-12T00:00:00Z")).toBe(Date.UTC(2027, 0, 12));
