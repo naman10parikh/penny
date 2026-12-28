@@ -42,6 +42,13 @@ describe("penny meter validate-event period bounds", () => {
     expect(validateEvent("--ts", IN_PERIOD, "--now", "junk")).toBe(1);
   });
 
+  it("rejects a day that does not exist and a date that is not ISO, and never reads them as another day", () => {
+    const march = ["--ts", "2026-03-01T12:00:00Z", "--now", "2026-03-01T13:00:00Z"];
+    expect(validateEvent(...march, "--period-end", "2026-02-30")).toBe(1); // was 2 March, so the event was accepted
+    vi.restoreAllMocks();
+    expect(validateEvent("--ts", "12/06/2026", "--now", "2026-12-27T00:00:00Z")).toBe(1); // 12 June or 6 December?
+  });
+
   it("still accepts an event inside the bound it is given", () => {
     expect(validateEvent("--ts", IN_PERIOD, "--now", NOW, "--period-start", PERIOD_START)).toBe(0);
   });

@@ -37,6 +37,14 @@ describe("billing guard: P-04 warning", () => {
     expect(out.permissionDecision).toBeUndefined();
   });
 
+  it("still warns when only a comment names the raw read", () => {
+    const r = guard(
+      "// TODO: switch to req.text()\nconst body = await req.json(); // not express.raw\nstripe.webhooks.constructEvent(JSON.stringify(body), sig, secret);\n",
+    );
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("P-04");
+  });
+
   it("says nothing for a handler that reads the raw body", () => {
     const r = guard("const raw = await req.text();\nstripe.webhooks.constructEvent(raw, sig, secret);\n");
     expect(r.status).toBe(0);

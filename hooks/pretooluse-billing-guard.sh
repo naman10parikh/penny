@@ -36,7 +36,8 @@ TS="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 PAYLOAD="$(cat 2>/dev/null || true)"
 
 # Pull a field out of the PreToolUse JSON payload. node is the reliable multi-line parser;
-# jq is the fallback. file_path => .tool_input.file_path; content => .content || .new_string.
+# jq is the fallback. file_path => .tool_input.file_path; content => .content || .new_string;
+# code => the content without its comments (jq cannot drop them, so there it is the content).
 read_field() {
   local field="$1"
   if command -v node >/dev/null 2>&1; then
@@ -47,6 +48,7 @@ read_field() {
           let v="";
           if(f==="file_path"){v=ti.file_path||"";}
           else{v=ti.content||ti.new_string||"";}
+          if(f==="code"){v=v.replace(/("(?:\\.|[^"\\\n])*"|\x27(?:\\.|[^\x27\\\n])*\x27|\x60(?:\\.|[^\x60\\])*\x60)|\/\/.*|\/\*[\s\S]*?\*\//g,"$1");}
           process.stdout.write(String(v));
         }catch{process.stdout.write("");}
       });' ) 2>/dev/null
@@ -101,12 +103,14 @@ printf '%s' "$CONTENT" | grep -qE 'constructEvent|stripe-signature|webhooks\.con
 if [ "$looks_like_webhook" = "1" ]; then
   parses_json=0
   reads_raw=0
-  printf '%s' "$CONTENT" | grep -qE 'req\.json\(\)|request\.json\(\)|JSON\.parse\(|bodyParser|express\.json\(\)|app\.use\(.*json' && parses_json=1
-  printf '%s' "$CONTENT" | grep -qE 'req\.text\(\)|request\.text\(\)|express\.raw|arrayBuffer\(\)|bodyParser:\s*false|api:\s*\{[^}]*bodyParser:\s*false' && reads_raw=1
+  # A comment that names req.text() reads nothing (same rule as dropComments in src/review/rules.ts).
+  CODE="$(read_field code)"
+  printf '%s' "$CODE" | grep -qE 'req\.json\(\)|request\.json\(\)|JSON\.parse\(|bodyParser|express\.json\(\)|app\.use\(.*json' && parses_json=1
+  printf '%s' "$CODE" | grep -qE 'req\.text\(\)|request\.text\(\)|express\.raw|arrayBuffer\(\)|bodyParser:\s*false|api:\s*\{[^}]*bodyParser:\s*false' && reads_raw=1
   # The name alone proves nothing: `rawBody = await req.json()` is parsed JSON, the P-04 bug itself
   # (same rule as readsRawBody in src/review/rules.ts).
-  if printf '%s' "$CONTENT" | grep -qE 'rawBody|raw_body' &&
-     ! printf '%s' "$CONTENT" | grep -qE '(rawBody|raw_body)[^=;]*=[^=>;][^;]*(req|request)\.json\(\)'; then
+  if printf '%s' "$CODE" | grep -qE 'rawBody|raw_body' &&
+     ! printf '%s' "$CODE" | grep -qE '(rawBody|raw_body)[^=;]*=[^=>;][^;]*(req|request)\.json\(\)'; then
     reads_raw=1
   fi
 

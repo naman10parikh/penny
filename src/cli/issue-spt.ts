@@ -7,7 +7,7 @@
 
 import { Command } from "commander";
 import chalk from "chalk";
-import { validateSptScope, parseExpiry } from "../spt.js";
+import { validateSptScope, parseCap, parseExpiry } from "../spt.js";
 import { appendAudit } from "../mcp/audit.js";
 
 export function registerIssueSpt(program: Command): void {
@@ -19,7 +19,7 @@ export function registerIssueSpt(program: Command): void {
     .requiredOption("--expires <ts>", "absolute expiry: unix-ms or ISO date (time-expiring, O-11)")
     .option("--agent <id>", "the agent the credential is issued to (for the audit trail)", "unnamed-agent")
     .action((opts: { seller: string; cap: string; expires: string; agent: string }) => {
-      const capAmount = Number(opts.cap);
+      const capAmount = parseCap(opts.cap);
       const expiresAt = parseExpiry(opts.expires);
 
       const v = validateSptScope({

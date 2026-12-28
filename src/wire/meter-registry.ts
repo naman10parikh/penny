@@ -12,9 +12,10 @@
 // This deliberately avoids a module-level Set for cross-process state — the codebase's own
 // `.claude/rules/typescript.md` bans `new Map()`/Set for state that must survive a process boundary.
 
-import { appendFileSync, mkdirSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "../brain-refs.js";
+import { appendLine } from "../obs/append-line.js";
 
 /** Absolute path to the append-only declared-meters registry. `PENNY_METER_REGISTRY` overrides it
  *  (used by the cross-process test to isolate a temp registry — the CLI and MCP both honour it, so a
@@ -51,8 +52,5 @@ export function recordMeter(
   entry: { name: string; aggregation: string; unit: string },
   registryPath: string = meterRegistryPath(),
 ): void {
-  const dir = join(repoRoot(), "logs");
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  const line = JSON.stringify({ ts: new Date().toISOString(), ...entry }) + "\n";
-  appendFileSync(registryPath, line, "utf8");
+  appendLine(registryPath, { ts: new Date().toISOString(), ...entry });
 }

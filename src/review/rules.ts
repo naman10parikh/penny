@@ -16,8 +16,9 @@ export interface PitfallRule {
   readonly fix: string;
   /** the rule runs only on a file whose path or text matches this; no hint means every file */
   readonly fileHint?: RegExp;
-  /** detector: returns true if the line is a hit. `source` is the whole file; the line starts at `at` in it. */
-  readonly detect: (line: string, source: string, at: number) => boolean;
+  /** detector: returns true if the line is a hit. `source` is the whole file with its comment lines blanked; the
+   *  line starts at `at` in it. `text` is the file as written. */
+  readonly detect: (line: string, source: string, at: number, text: string) => boolean;
 }
 
 /** The text without its comments. Strings stay as they are. */
@@ -119,7 +120,7 @@ export const RULES: readonly PitfallRule[] = [
     title: "Treats a non-2xx as 'no money moved' (a 500 may have charged)",
     fix: "On a non-2xx, reconcile by idempotency key / re-query before retrying — never assume the charge didn't happen.",
     // retry-on-error without an idempotency key in the same line/area.
-    detect: (line, source, at) => {
+    detect: (line, source, at, text) => {
       if (/catch[\s\S]*retry/i.test(line) && !/idempotency/i.test(line)) return true;
       // The usual form: a retry call on a later line of the catch block, in code that moves money.
       const open = /\bcatch\b[^{;]*\{/.exec(line);
@@ -130,7 +131,7 @@ export const RULES: readonly PitfallRule[] = [
         // Looking the payment up first is the prescribed fix.
         !/reconcil|\.(retrieve|search|list)\(/i.test(body) &&
         !/idempotency/i.test(dropComments(blockAround(source, at + open.index))) &&
-        /stripe|payment|charge|invoice|refund|checkout|subscri/i.test(source)
+        /stripe|payment|charge|invoice|refund|checkout|subscri/i.test(text)
       );
     },
   },

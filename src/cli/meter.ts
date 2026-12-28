@@ -7,6 +7,7 @@
 
 import { Command } from "commander";
 import chalk from "chalk";
+import { parseExpiry } from "../spt.js";
 import { validateMeterEventTimestamp, type BillingPeriod } from "../wire/meter-event.js";
 import { isMeterDeclared, meterRegistryPath, recordMeter } from "../wire/meter-registry.js";
 
@@ -91,7 +92,8 @@ export function registerMeter(program: Command): void {
     .option("--period-end <ts>", "current billing period end (unix-ms or ISO)")
     .option("--now <ts>", "override 'now' (unix-ms or ISO) — for deterministic checks/tests")
     .action((opts: { ts: string; periodStart?: string; periodEnd?: string; now?: string }) => {
-      const toMs = (s: string): number => (/^\d+$/.test(s.trim()) ? Number(s) : Date.parse(s));
+      // The same reader as --expires: Date.parse would take 12/06/2026, and read 2026-02-30 as 2 March.
+      const toMs = (s: string): number => parseExpiry(s) ?? Number.NaN;
       const eventTs = toMs(opts.ts);
       const nowMs = opts.now ? toMs(opts.now) : Date.now();
       let period: BillingPeriod | undefined;

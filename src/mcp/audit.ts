@@ -7,10 +7,10 @@
 // telemetry (model/duration/cost) is E6's logs/runs.jsonl; this file (logs/audit.jsonl) is the
 // narrower, money-relevant audit trail written at the point of the action. Git ignores both (logs/).
 
-import { appendFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { repoRoot } from "../brain-refs.js";
+import { appendLine } from "../obs/append-line.js";
 
 export interface AuditLine {
   readonly ts: string;
@@ -37,8 +37,6 @@ export function auditLogPath(): string {
  * Append-only: never truncates, never rewrites a prior line. Creates logs/ on first use.
  */
 export function appendAudit(entry: { action: string; brainRef: string; detail: Record<string, unknown> }): string {
-  const dir = join(repoRoot(), "logs");
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   const line: AuditLine = {
     ts: new Date().toISOString(),
     id: randomUUID(),
@@ -46,7 +44,7 @@ export function appendAudit(entry: { action: string; brainRef: string; detail: R
     brainRef: entry.brainRef,
     detail: entry.detail,
   };
-  appendFileSync(auditLogPath(), JSON.stringify(line) + "\n", "utf8");
+  appendLine(auditLogPath(), line);
   lastId = line.id;
   return line.id;
 }

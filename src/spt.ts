@@ -19,6 +19,10 @@ export type SptValidation =
   | { readonly ok: true; readonly scope: SptScope }
   | { readonly ok: false; readonly reason: string };
 
+/** A whole ISO date: the day, then an optional time, then an optional zone. */
+const ISO_DATE =
+  /^(\d{4}-\d{2}(?:-\d{2})?)(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?: ?(?:Z|UTC|GMT|[+-][01]\d(?::?[0-5]\d)?))?)?$/i;
+
 /**
  * Parse an `--expires` / `expiresAt` value into a unix-ms number. Accepts either a unix-ms number
  * (or its string form) or an ISO date string. Returns `undefined` if it parses to neither — the
@@ -31,10 +35,20 @@ export function parseExpiry(raw: string | number): number | undefined {
   if (trimmed === "") return undefined;
   const asNum = Number(trimmed);
   if (Number.isFinite(asNum)) return asNum;
-  // Date.parse also takes non-ISO text and reads 12/01/2027 as 1 December. Refuse it, do not guess an expiry.
-  if (!/^\d{4}-\d{2}(-\d{2})?([T ]|$)/i.test(trimmed)) return undefined;
+  // Date.parse also takes non-ISO text: it reads 12/01/2027 as 1 December and "2027-01-12 junk" as 1 June. Refuse it,
+  // do not guess an expiry.
+  const iso = ISO_DATE.exec(trimmed);
+  if (!iso) return undefined;
+  // It also moves a day that does not exist: 2027-06-31 becomes 1 July.
+  const day = Date.parse(iso[1]);
+  if (Number.isNaN(day) || !new Date(day).toISOString().startsWith(iso[1])) return undefined;
   const asDate = Date.parse(trimmed);
   return Number.isNaN(asDate) ? undefined : asDate;
+}
+
+/** Read a `--cap` value. "50.00" is dollars, as 49.99 is, but Number() reads it as 50 and the cap would be 50 cents. */
+export function parseCap(raw: string): number {
+  return /^\d+$/.test(raw.trim()) ? Number(raw) : Number.NaN;
 }
 
 /**
@@ -54,7 +68,7 @@ export function validateSptScope(input: {
     return { ok: false, reason: "SPT must be seller-locked (--seller required). [O-11]" };
   }
   if (input.capAmount === undefined || !Number.isFinite(input.capAmount) || input.capAmount <= 0) {
-    return { ok: false, reason: "SPT must be amount-capped (--cap must be a positive number). [O-11]" };
+    return { ok: false, reason: "SPT must be amount-capped (--cap must be a positive whole number, 4999 for $49.99). [O-11]" };
   }
   // The smallest currency unit has no fractions, so 49.99 is a dollar amount typed by mistake.
   if (!Number.isSafeInteger(input.capAmount)) {
@@ -64,10 +78,11 @@ export function validateSptScope(input: {
     };
   }
   if (input.expiresAt === undefined || !Number.isFinite(input.expiresAt)) {
-    return { ok: false, reason: "SPT must be time-expiring (--expires required). [O-11]" };
+    return { ok: false, reason: "SPT must be time-expiring (--expires must be unix-ms or an ISO date that exists). [O-11]" };
   }
-  // 8.64e15 ms is the largest value a Date can hold. Anything above it is no real date, so it never expires.
-  if (input.expiresAt > 8.64e15) {
+  // An ISO date ends with the year 9999. A larger number is no date anyone meant: unix time in microseconds, read as
+  // milliseconds, is about the year 59000. Such a token would never expire.
+  if (input.expiresAt > Date.UTC(9999, 11, 31, 23, 59, 59, 999)) {
     return { ok: false, reason: "SPT must be time-expiring (--expires is too large to be a real date). [O-11]" };
   }
   if (input.expiresAt <= now) {

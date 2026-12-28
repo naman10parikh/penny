@@ -47,7 +47,10 @@ function collectFiles(path: string, skipped: string[], seen: Set<string>): strin
 /** Blank the comments that start a line, and keep every line break so line numbers stay right.
  *  A comment after code stays: cutting at any `//` could hide real code behind a URL or a regex. */
 function blankCommentLines(text: string): string {
-  return text.replace(/^[ \t]*(?:\/\/.*|\{?\/\*[\s\S]*?\*\/)/gm, (comment) => comment.replace(/[^\n]/g, ""));
+  return text.replace(
+    /^([^\S\n]*\{?)(\/\/.*|\/\*[\s\S]*?\*\/)/gm,
+    (_match, start: string, comment: string) => start + comment.replace(/[^\n]/g, ""),
+  );
 }
 
 /** Scan a single file's text, returning findings. */
@@ -55,9 +58,10 @@ export function scanText(file: string, text: string): Finding[] {
   const findings: Finding[] = [];
   const rawBodyOk = readsRawBody(text);
   const rules = RULES.filter((r) => !r.fileHint || r.fileHint.test(`${file}\n${text}`));
-  const lines = blankCommentLines(text).split("\n");
+  const code = blankCommentLines(text);
+  const lines = code.split("\n");
 
-  let next = 0; // where the next line starts in text
+  let next = 0; // where the next line starts in code
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     const at = next;
@@ -66,7 +70,7 @@ export function scanText(file: string, text: string): Finding[] {
       // Suppress the P-04 false-positive: if the file already reads raw bytes, a stray
       // .json() elsewhere is not the webhook footgun.
       if (rule.pitfallId === "P-04" && rawBodyOk) continue;
-      if (rule.detect(line, text, at)) {
+      if (rule.detect(line, code, at, text)) {
         findings.push({
           pitfallId: rule.pitfallId,
           brainRef: rule.brainRef,
