@@ -11,9 +11,9 @@
 // fatally — observability must not break a billing command (so it is safe to wire into the CLI
 // lifecycle). Git ignores logs/, so both logs stay on the machine that wrote them.
 
-import { appendFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "../brain-refs.js";
+import { appendLine } from "./append-line.js";
 
 export interface RunLine {
   readonly ts: string;
@@ -54,8 +54,6 @@ export function logRun(entry: {
   note?: string;
 }): void {
   try {
-    const dir = join(repoRoot(), "logs");
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     const line: RunLine = {
       ts: new Date().toISOString(),
       command: entry.command,
@@ -67,7 +65,7 @@ export function logRun(entry: {
       ...(entry.auditId ? { auditId: entry.auditId } : {}),
       ...(entry.note ? { note: entry.note } : {}),
     };
-    appendFileSync(runsLogPath(), JSON.stringify(line) + "\n", "utf8");
+    appendLine(runsLogPath(), line);
   } catch {
     // Observability is best-effort — never fatal to a billing command.
   }

@@ -19,6 +19,18 @@ describe("SPT expiry · only unix-ms or an ISO date (O-11)", () => {
     expect(parseExpiry("Dec 1, 2027")).toBeUndefined();
   });
 
+  it("refuses a day that does not exist, which Date.parse moves to the next month", () => {
+    expect(parseExpiry("2027-06-31")).toBeUndefined(); // was 1 July
+    expect(parseExpiry("2027-02-29T10:00:00Z")).toBeUndefined(); // was 1 March
+    expect(parseExpiry("2028-02-29")).toBe(Date.UTC(2028, 1, 29));
+  });
+
+  it("refuses other text after the date, which Date.parse can read as another day", () => {
+    expect(parseExpiry("2027-01-12 junk")).toBeUndefined(); // was 1 June: "jun"
+    expect(parseExpiry("2027-01-12 10:00-99")).toBeUndefined(); // was 16 January
+    expect(parseExpiry("2027-01-12 10:00 UTC")).toBe(Date.UTC(2027, 0, 12, 10));
+  });
+
   it("still accepts ISO dates and unix-ms", () => {
     expect(parseExpiry("2027-01-12")).toBe(Date.UTC(2027, 0, 12));
     expect(parseExpiry("2027-01-12T00:00:00Z")).toBe(Date.UTC(2027, 0, 12));
