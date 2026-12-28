@@ -84,11 +84,21 @@ export type SpecParse =
 /** Parse + validate a product spec from a JSON file path. Strips the optional `$schema` key. */
 export function loadSpec(path: string): SpecParse {
   let raw: unknown;
+  let text: string;
   try {
-    const text = readFileSync(path, "utf8");
+    text = readFileSync(path, "utf8");
     raw = JSON.parse(text);
   } catch (err) {
     return { ok: false, error: `cannot read/parse spec at ${path}: ${(err as Error).message}` };
+  }
+
+  // 29.00 is dollars, as 29.99 is, but JSON.parse gives 29 and the price would be 29 cents. Only the text shows it.
+  const decimal = /(?<!\\)"unitAmount"\s*:\s*(-?\d+[.eE][\d.eE+-]*)/.exec(text);
+  if (decimal) {
+    return {
+      ok: false,
+      error: `invalid spec: unitAmount ${decimal[1]} must be a whole number in the smallest currency unit (2900 for $29.00)`,
+    };
   }
 
   // Drop the editor-only $schema hint before validation.

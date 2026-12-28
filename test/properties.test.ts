@@ -2,12 +2,14 @@
 // so a failure repeats, and the message of a failure is the input that broke the rule.
 
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { scanText } from "../src/review/scan.js";
 import { parseCap, parseExpiry, validateSptScope } from "../src/spt.js";
 import { declaredMeterNames, recordMeter } from "../src/wire/meter-registry.js";
+import { writeScaffold } from "../src/wire/scaffold.js";
+import { loadSpec } from "../src/wire/spec.js";
 
 /** Park and Miller's generator: small, and it gives the same numbers for the same seed. */
 function generator(seed: number) {
@@ -38,7 +40,7 @@ function expiry({ int, pick }: Generator): Typed {
     [`${day} ${at}:00 -${two(zone)}00`, time + zone * 3_600_000],
   ];
   const inHindi = day.replace(/\d/g, (c) => "०१२३४५६७८९"[Number(c)]);
-  const notDates = ["", "  ", inHindi, `${day}T1`, day + day, `${two(d)}/${two(m)}/${y}`, `${day} ${pick(JUNK)}`, `${y}-${two(m)} ${pick(JUNK)}`];
+  const notDates = ["", "  ", inHindi, `${day}T${at}`, `${day} ${at}:00`, `${day}T1`, day + day, `${two(d)}/${two(m)}/${y}`, `${day} ${pick(JUNK)}`, `${y}-${two(m)} ${pick(JUNK)}`];
   const wrongUnits = [time / 1000, time * 1000, time * 1e6, -time, 0, Number.NaN, Infinity];
   const all = [...(exists ? dates : dates.map(([typed]) => refused(typed))), ...[...notDates, ...wrongUnits].map(refused)];
   return pick<Typed>([...all, [time, time], [String(time), time]]);
@@ -114,5 +116,43 @@ describe("rules that hold for every input", () => {
       expect(declaredMeterNames(file), `${JSON.stringify(name)} after ${JSON.stringify(held)}`).toEqual(before.add(name));
     }
     rmSync(dirname(file), { recursive: true, force: true });
+  });
+
+  it("wire keeps every file that someone changed, and then writes nothing at all", () => {
+    const { int, pick } = generator(5);
+    const parsed = loadSpec(join(import.meta.dirname, "..", "examples", "saas-pro.json"));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const root = mkdtempSync(join(tmpdir(), "penny-properties-"));
+    const target = join(root, "billing");
+    const names = writeScaffold(parsed.spec, target).files;
+    const generated = names.map((name) => readFileSync(join(target, name), "utf8"));
+    const held = (): (string | undefined)[] =>
+      names.map((name) => (existsSync(join(target, name)) ? readFileSync(join(target, name), "utf8") : undefined));
+    for (let i = 0; i < RUNS; i += 1) {
+      rmSync(target, { recursive: true });
+      const before = generated.map((text) => {
+        const at = int(0, text.length);
+        return pick([undefined, text, text, "", text.slice(0, at), `${text.slice(0, at)}grantAccess();${text.slice(at)}`, text.replaceAll("\n", "\r\n")]);
+      });
+      if (int(0, 3) > 0 || before.some((text) => text !== undefined)) mkdirSync(target);
+      before.forEach((text, n) => text !== undefined && writeFileSync(join(target, names[n]), text));
+      const mine = before.some((text, n) => text !== undefined && text !== generated[n]);
+      if (mine) expect(() => writeScaffold(parsed.spec, target)).toThrow("Nothing was written");
+      else writeScaffold(parsed.spec, target);
+      expect(held(), JSON.stringify(before)).toEqual(mine ? before : generated);
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("a spend token is locked to exactly the one seller that was typed, or it is refused (O-11)", () => {
+    const { int, pick } = generator(6);
+    const id = (): string => pick(["acct_", "seller-", "shop.example/", "用量"]) + int(0, 1e9);
+    for (let i = 0; i < RUNS; i += 1) {
+      const one = id();
+      const many = [`${one},${id()}`, `${one} ${id()}`, `${one}\n${id()}`, `${one};${id()}`, `${one}|${id()}`, "*", `${one}*`, ` ${one}`, `${one}\t`, "", " "];
+      const sellerId = pick([one, one, one, ...many]);
+      const v = validateSptScope({ sellerId, agentId: "a1", now: NOW, capAmount: 1, expiresAt: NOW + 1 });
+      expect(v.ok ? v.scope.sellerId : "refused", JSON.stringify(sellerId)).toBe(sellerId === one ? one : "refused");
+    }
   });
 });

@@ -7,7 +7,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import { loadSpec } from "./spec.js";
 import { buildWirePlan, renderPlan } from "./router.js";
-import { writeScaffold } from "./scaffold.js";
+import { writeScaffold, type ScaffoldResult } from "./scaffold.js";
 
 export function registerWire(program: Command): void {
   program
@@ -38,7 +38,13 @@ export function registerWire(program: Command): void {
       }
 
       if (opts.target) {
-        const result = writeScaffold(spec, opts.target);
+        let result: ScaffoldResult;
+        try {
+          result = writeScaffold(spec, opts.target);
+        } catch (err) {
+          process.stderr.write(chalk.red(`penny wire: ${(err as Error).message}\n`));
+          process.exit(1);
+        }
         process.stdout.write(
           chalk.green(`\nscaffolded ${result.files.length} file(s) into ${result.targetDir}:\n`) +
             result.files.map((f) => `  - ${f}`).join("\n") +

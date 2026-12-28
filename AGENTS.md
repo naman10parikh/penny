@@ -74,8 +74,8 @@ Inside a clone: `pnpm install && pnpm build`, then `node bin/penny.js <command>`
 ```
 penny wire --product <spec> [--target <dir>] [--dry-run]
                                  # write three starter files into --target: a pinned Stripe client, a raw-body
-                                 #   webhook handler and an in-memory fulfilment stub. Files with the same names are
-                                 #   overwritten. Add your own checkout, prices and database dedup before you ship.
+                                 #   webhook handler and an in-memory fulfilment stub. If one of them is there
+                                 #   with other content, it writes nothing and exits 1. Add your own checkout, prices and database dedup before you ship.
                                  #   The live check is in `pnpm test:acceptance`. --dry-run prints
                                  #   the ordered scaffold→verify→self-test step plan without touching Stripe.
 penny review <path>              # scan JS and TS files for the 7 pitfalls a line match can find (P-04 P-05 P-08
