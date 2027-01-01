@@ -147,7 +147,7 @@ penny's two scoped personas in `.claude/agents/` (flat; the other agents there a
 - **`billing-reviewer`** — audits a billing-code tree against the 21 KNOWN-PITFALLS *before* it ships
   (raw-body HMAC P-04, dedup-after-side-effect P-02, dead `createUsageRecord` P-08, `status==='active'`
   entitlement P-14, multi-currency tax flip P-15, …). Shares the exact `penny review` scan logic, so its
-  correctness is provable cold in-repo. Packaged reusable: `Agent(subagent_type="billing-reviewer")`.
+  7-pitfall scan is tested in-repo, but the agent is not. Packaged reusable: `Agent(subagent_type="billing-reviewer")`.
 - **`payment-debugger`** — root-causes a *live* billing incident via JTBD-0 (symptom → silent-failure class →
   brain ref → fix), without inferring money-state from a transport status. Shares the `penny debug` triage map.
 
