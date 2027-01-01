@@ -39,7 +39,8 @@ Four corollaries (full detail in `brain/EXPERTISE-MAP.md` JTBD-0):
    dropped row, a `status:active`. The detection half matters as much as the fix.
 4. **Pin the API version + own a shape-contract test.** `2026-05-27.dahlia`. SDK types don't catch a breaking
    shape change (the SDK upgrades too); a CI contract test asserting the response shape your business logic
-   reads does (P-16 / O-16 / S-17 — the headline L1 eval).
+   reads does (P-16 / O-16 / S-17). The headline L1 eval reads no response, so a pass does not prove the shape.
+   Check it on a test-mode response.
 5. **No self-grading.** When penny claims a design is correct, it cites the practitioner who paid for the
    lesson (a brain ref: `O-`/`P-`/`S-`/`JTBD`), not its own confidence. Generic Stripe advice without a brain
    citation is a smell.

@@ -49,7 +49,7 @@ default and the acceptance bar; a live key is the maintainer's decision alone.
 
 - `CLAUDE.md` has the billing rules. `.claude/rules/core.md` loads in every Claude Code chat; the other rules in
   `.claude/rules/` load only for matching files.
-- `.claude/skills/` and `.claude/agents/` are for work on this repository. The root `skills/` folder is penny's product.
+- `.claude/skills/` and `.claude/agents/` are for work on this repository, except penny's two agents. The root `skills/` folder is penny's product.
 - `.claude/settings.json` wires four hooks: the billing guard and the session-start law in `hooks/`, and the
   dangerous-command and secret guards in `.claude/hooks/`. Test the last two with
   `node --test .claude/hooks/check-guards.mjs`.
@@ -101,7 +101,7 @@ penny check-version [--api-version <v>]
                                  # compare a version string with the pinned one and list the fields to check by
                                  #   hand. It reads no code and no API response, so exit 0 does not prove the shape
                                  #   (S-17 / O-16).
-penny explain <topic>            # ask-the-employee: keyword search over brain/ → cited answer. The cockpit shares this.
+penny explain <topic>            # ask-the-employee: keyword search over brain/ → cited excerpts. The cockpit shares this.
 penny runs-view [--json]         # aggregate the per-run log + the money-action audit trail (observability).
 penny --help | --version         # standard; exit 0 / non-zero.
 ```
@@ -147,7 +147,7 @@ penny's two scoped personas in `.claude/agents/` (flat; the other agents there a
 - **`billing-reviewer`** — audits a billing-code tree against the 21 KNOWN-PITFALLS *before* it ships
   (raw-body HMAC P-04, dedup-after-side-effect P-02, dead `createUsageRecord` P-08, `status==='active'`
   entitlement P-14, multi-currency tax flip P-15, …). Shares the exact `penny review` scan logic, so its
-  correctness is provable cold in-repo. Packaged reusable: `Agent(subagent_type="billing-reviewer")`.
+  7-pitfall scan is tested in-repo, but the agent is not. Packaged reusable: `Agent(subagent_type="billing-reviewer")`.
 - **`payment-debugger`** — root-causes a *live* billing incident via JTBD-0 (symptom → silent-failure class →
   brain ref → fix), without inferring money-state from a transport status. Shares the `penny debug` triage map.
 
@@ -171,7 +171,7 @@ penny's scope is product billing only: checkout, subscriptions, webhooks, meteri
 ## The brain (penny's expertise — query it before you trust it)
 
 The six expertise artifacts under `brain/` are penny's mastery. Query them with `penny explain "<question>"`
-(BM25 ranked) or read directly:
+(keyword search) or read directly:
 
 - `brain/MOC - penny.md` — the master hub.
 - `brain/EXPERTISE-MAP.md` — everything penny must master, by job-to-be-done (start here; JTBD-0 is THE LAW).
@@ -186,7 +186,7 @@ The six expertise artifacts under `brain/` are penny's mastery. Query them with 
 
 - `CLAUDE.md` — penny's Claude Code operating doc (THE LAW in detail, the billing rules, the MCP config, commits).
 - `identity/SOUL.md` — the full persona (Identity → Personality → Boundaries).
-- `llms.txt` — the agent-readable map of every doc and surface in this repo.
+- `llms.txt` — the agent-readable map of the main docs and surfaces in this repo.
 - `.well-known/agent.json` — the A2A agent card (name / description / endpoint / capabilities).
 - `.claude-plugin/plugin.json` — the Claude Code plugin (5 skills, 2 sub-agents, the MCP server; its 2 hooks are in
   `hooks/hooks.json`), listed by `.claude-plugin/marketplace.json`. The older `.claude-plugin/manifest.json` documents the bundle.
