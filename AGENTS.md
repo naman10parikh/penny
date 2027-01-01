@@ -101,7 +101,7 @@ penny check-version [--api-version <v>]
                                  # compare a version string with the pinned one and list the fields to check by
                                  #   hand. It reads no code and no API response, so exit 0 does not prove the shape
                                  #   (S-17 / O-16).
-penny explain <topic>            # ask-the-employee: BM25 over brain/ → cited answer. The cockpit shares this.
+penny explain <topic>            # ask-the-employee: keyword search over brain/ → cited answer. The cockpit shares this.
 penny runs-view [--json]         # aggregate the per-run log + the money-action audit trail (observability).
 penny --help | --version         # standard; exit 0 / non-zero.
 ```
@@ -121,7 +121,7 @@ A JSON-RPC `tools/list` returns exactly 8 tools:
 - `penny_reconcile({ since })` → `{ divergences[], alarmed }`, always empty: this version does not call Stripe, and its note says so.
 - `penny_meter_create({ name, aggregation, unit })` → the recorded spec or a refusal (immutability guard). No Stripe Meter is created.
 - `penny_check_version({ apiVersion? })` → `{ shapeOk, pinnedBaseline, reporting, fieldsChecked[], drift[] }`. `shapeOk` means only that the version strings match. No response is read.
-- `penny_explain({ question })` → cited brain answer (BM25 over `brain/`).
+- `penny_explain({ question })` → cited brain answer (keyword search over `brain/`).
 
 Dual-mode: **stdio local now**; hosted-OAuth is documented-deferred. Env-ref keys only — no literal secrets
 in `.mcp.json` or `.mcp.dev.json`.
@@ -180,7 +180,7 @@ The six expertise artifacts under `brain/` are penny's mastery. Query them with 
 - `brain/BATTLE-TESTED-SCENARIOS.md` — the golden eval tasks (S-01…S-18), L1/L2/L3-tagged.
 - `brain/TOOL-MATRIX.md` — canonical tools, defaults vs alts, agent-access, required secrets.
 - `brain/GAPS-AND-DISPUTES.md` — where sources disagree + the open items (G-01…G-06) the nightly RSI loop
-  closes via live test-mode experiments. The file shrinking = penny getting smarter.
+  counts. It closes none by itself: that takes a person and a Stripe test-mode experiment.
 
 ## Related surfaces
 

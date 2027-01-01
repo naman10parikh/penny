@@ -151,7 +151,7 @@ set either one.
 | `penny webhook listen` | | Prints the raw-body webhook checklist, then runs `stripe listen --forward-to` (`S-01` to `S-03`). |
 | `penny meter create <name> --agg <sum\|count\|last> --unit <u>` | `penny_meter_create` | Records a Meter spec locally ("name it like a public API") and refuses a re-create or a bad aggregation. This version does not create the Meter in Stripe (`O-07`, `P-10`). |
 | `penny check-version [--api-version <v>]` | `penny_check_version` | Compares a version string with the pinned one and lists the fields to check by hand. It reads no code and no API response (`S-17`, `O-16`). |
-| `penny explain <topic>` | `penny_explain` | Asks the payments employee: BM25 over [`brain/`](brain/) gives a cited answer. |
+| `penny explain <topic>` | `penny_explain` | Asks the payments employee: a keyword search over [`brain/`](brain/) gives a cited answer. |
 | `penny runs-view [--json]` | | Summarises the per-run log and the money-action audit trail. |
 
 **The MCP server** (`penny-mcp`, stdio) exposes eight of these as tools. It adds the taste and correctness layer on
