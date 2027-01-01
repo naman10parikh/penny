@@ -159,7 +159,7 @@ penny's scope is product billing only: checkout, subscriptions, webhooks, meteri
 
 - **NOT earning strategy / trading / bounty loops** → **helios**. penny hands an earning-loop request to helios.
 - **NOT the spend ledger / per-loop caps / per-agent virtual-card P&L** → helios `funding/state.ts`. penny
-  **consumes and fuses** it (O-11); it does NOT rebuild it.
+  does NOT rebuild it, and no code here reads it: compare a cap with that ledger yourself (O-11).
 - **NOT auth / sign-in** → **badge** (Clerk). penny assumes an authenticated `userId`; it does not mint sessions.
 - **NOT the database engine / migrations / RLS** → **acorn**. penny *specifies* the entitlement
   materialized-view shape (O-09); acorn owns the Postgres surface.
